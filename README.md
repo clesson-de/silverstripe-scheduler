@@ -9,6 +9,12 @@ welche Jobs fällig sind, und startet jeden fälligen Job in einem
 **isolierten Subprozess** — Fehler und Timeouts einzelner Jobs blockieren
 dadurch keine nachfolgenden Jobs.
 
+## Voraussetzungen / Supported versions
+
+- PHP 8.5 oder neuer (`^8.5`).
+- SilverStripe CMS **6.x** (`silverstripe/framework ^6.0` und
+  `silverstripe/admin ^3.0`).
+
 ---
 
 ## Features
@@ -64,7 +70,7 @@ Server-Cron (Beispiel alle 5 Minuten):
 
 ---
 
-## Konfiguration
+## Konfiguration / Configuration
 
 Beispiel `app/_config/scheduler.yml`:
 
@@ -89,7 +95,7 @@ müssen.
 
 ---
 
-## Verwendung
+## Verwendung / Usage
 
 1. Im CMS **„Scheduler"** öffnen.
 2. Auf dem Tab **Jobs** einen neuen Eintrag anlegen:
@@ -102,6 +108,12 @@ müssen.
    - **Aktiviert**: Toggle.
    - **Reihenfolge**: per Drag & Drop im Grid.
 3. Der Master-Runner erledigt den Rest. Ergebnisse landen im Tab **Verlauf**.
+
+---
+
+## Lizenz / License
+
+Dieses Modul wird unter der MIT-Lizenz bereitgestellt; siehe [LICENSE](LICENSE).
 
 ---
 
