@@ -45,6 +45,8 @@ use SilverStripe\Security\Permission;
  * @property string $LastMessage
  * @property int $LastDurationMs
  * @property DBDatetime $RunningSince
+ * @property int $ConsecutiveFailures
+ * @property DBDatetime $AutoDisabledAt
  * @property int $ConfigID
  * @method SchedulerConfig Config()
  * @method HasManyList|ScheduledJobRun[] Runs()
@@ -89,7 +91,17 @@ class ScheduledJob extends DataObject
         'LastMessage' => 'Text',
         'LastDurationMs' => 'Int',
         'RunningSince' => 'Datetime',
+        'ConsecutiveFailures' => 'Int',
+        'AutoDisabledAt' => 'Datetime',
     ];
+
+    /**
+     * Number of failed runs in a row after which a job is disabled
+     * automatically. 0 disables the limit (not recommended).
+     *
+     * @config
+     */
+    private static int $max_consecutive_failures = 5;
 
     /**
      * @inheritdoc
@@ -142,6 +154,8 @@ class ScheduledJob extends DataObject
         $labels['LastMessage']      = _t(__CLASS__ . '.LAST_MESSAGE', 'Last message');
         $labels['LastDurationMs']   = _t(__CLASS__ . '.LAST_DURATION_MS', 'Last duration (ms)');
         $labels['RunningSince']     = _t(__CLASS__ . '.RUNNING_SINCE', 'Running since');
+        $labels['ConsecutiveFailures'] = _t(__CLASS__ . '.CONSECUTIVE_FAILURES', 'Failures in a row');
+        $labels['AutoDisabledAt']   = _t(__CLASS__ . '.AUTO_DISABLED_AT', 'Disabled automatically at');
         $labels['Runs']             = _t(__CLASS__ . '.RUNS', 'History');
         return $labels;
     }
@@ -156,7 +170,7 @@ class ScheduledJob extends DataObject
             'Description', 'TaskClass', 'CronExpression', 'Enabled', 'SkipOnHolidays',
             'MaxRuntimeSeconds', 'Sort',
             'LastRunAt', 'LastStatus', 'LastMessage', 'LastDurationMs',
-            'RunningSince', 'ConfigID', 'Runs',
+            'RunningSince', 'ConfigID', 'Runs', 'ConsecutiveFailures', 'AutoDisabledAt',
         ]);
 
         $fields->addFieldsToTab('Root.Main', [
@@ -185,6 +199,14 @@ class ScheduledJob extends DataObject
                 )),
         ]);
 
+        if ($this->isAutoDisabled()) {
+            $fields->addFieldToTab('Root.Main', ReadonlyField::create('AutoDisabledAt', $this->fieldLabel('AutoDisabledAt'))
+                ->setDescription(_t(
+                    __CLASS__ . '.AUTO_DISABLED_DESC',
+                    'This job was disabled after too many failures in a row. Enabling it resets the counter.'
+                )), 'Enabled');
+        }
+
         if ($this->isInDB()) {
             $fields->addFieldsToTab('Root.' . _t(__CLASS__ . '.EXECUTION_TAB', 'Execution'), [
                 ReadonlyField::create('LastRunAt', $this->fieldLabel('LastRunAt')),
@@ -193,6 +215,7 @@ class ScheduledJob extends DataObject
                 ReadonlyField::create('LastDurationMs', $this->fieldLabel('LastDurationMs')),
                 ReadonlyField::create('LastMessage', $this->fieldLabel('LastMessage')),
                 ReadonlyField::create('RunningSince', $this->fieldLabel('RunningSince')),
+                ReadonlyField::create('ConsecutiveFailures', $this->fieldLabel('ConsecutiveFailures')),
                 LiteralField::create(
                     'NextRunInfo',
                     '<p><strong>' . _t(__CLASS__ . '.NEXT_RUN', 'Next scheduled run') . ':</strong> '
@@ -211,6 +234,41 @@ class ScheduledJob extends DataObject
         }
 
         return $fields;
+    }
+
+    /**
+     * Re-enabling a job (by hand) resets the failure counter and the marker
+     * of an automatic deactivation.
+     *
+     * @inheritdoc
+     */
+    protected function onBeforeWrite(): void
+    {
+        parent::onBeforeWrite();
+        if ($this->Enabled && $this->isChanged('Enabled', DataObject::CHANGE_VALUE)) {
+            $this->ConsecutiveFailures = 0;
+            $this->AutoDisabledAt = null;
+        }
+    }
+
+    /**
+     * Whether the job was disabled by the scheduler after repeated failures.
+     *
+     * @return bool
+     */
+    public function isAutoDisabled(): bool
+    {
+        return !$this->Enabled && (bool) $this->AutoDisabledAt;
+    }
+
+    /**
+     * Returns the configured failure limit; 0 means no limit.
+     *
+     * @return int
+     */
+    public static function getMaxConsecutiveFailures(): int
+    {
+        return max(0, (int) static::config()->get('max_consecutive_failures'));
     }
 
     /**

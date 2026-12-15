@@ -7,6 +7,7 @@ namespace Clesson\Silverstripe\Scheduler\Tasks;
 use Clesson\Silverstripe\Scheduler\Constants\JobStatus;
 use Clesson\Silverstripe\Scheduler\Models\ScheduledJob;
 use Clesson\Silverstripe\Scheduler\Models\ScheduledJobRun;
+use Clesson\Silverstripe\Scheduler\Services\JobOutcomeService;
 use SilverStripe\Core\Config\Config;
 use SilverStripe\Core\Injector\Injector;
 use SilverStripe\Dev\BuildTask;
@@ -160,6 +161,8 @@ class ScheduledJobExecuteTask extends BuildTask
             $job->LastDurationMs = $durationMs;
             $job->RunningSince = null;
             $job->write();
+
+            JobOutcomeService::create()->record($job, $status, $run);
         }
 
         return $exit;
@@ -195,6 +198,8 @@ class ScheduledJobExecuteTask extends BuildTask
         $job->LastDurationMs = 0;
         $job->RunningSince = null;
         $job->write();
+
+        JobOutcomeService::create()->record($job, JobStatus::FAILURE, $run);
 
         return Command::FAILURE;
     }

@@ -10,7 +10,6 @@ use Clesson\Silverstripe\Scheduler\Constants\JobStatus;
 use Clesson\Silverstripe\Scheduler\Models\ScheduledJob;
 use Clesson\Silverstripe\Scheduler\Models\SchedulerConfig;
 use Clesson\Silverstripe\Scheduler\Services\CronDescriber;
-use Clesson\Silverstripe\Scheduler\Services\FailureNotificationService;
 use Clesson\Silverstripe\Scheduler\Services\JobRunnerService;
 use Clesson\Silverstripe\Scheduler\Services\SchedulerHealthCheck;
 use SilverStripe\Control\HTTPRequest;
@@ -52,7 +51,7 @@ class SchedulerJobsField extends GridField
         'run',
         'sort',
         'delete',
-        'notify',
+        'enable',
     ];
 
     /**
@@ -63,7 +62,7 @@ class SchedulerJobsField extends GridField
         'run/$ID' => 'run',
         'sort' => 'sort',
         'delete/$ID' => 'delete',
-        'notify' => 'notify',
+        'enable/$ID' => 'enable',
     ];
 
     /**
@@ -220,20 +219,27 @@ class SchedulerJobsField extends GridField
     }
 
     /**
-     * Emails the configured members about failed jobs of a "Run all"
-     * sequence. Expects `ids[]` of the failed jobs.
+     * Re-enables a job, e.g. one the scheduler disabled after repeated
+     * failures. Resets its failure counter.
      *
      * @param HTTPRequest $request
      * @return HTTPResponse
      */
-    public function notify(HTTPRequest $request): HTTPResponse
+    public function enable(HTTPRequest $request): HTTPResponse
     {
         if ($refusal = $this->refuseInvalidPost($request)) {
             return $refusal;
         }
-        $ids = array_map('intval', (array) $request->postVar('ids'));
-        $sent = FailureNotificationService::create()->notify($ids);
-        return $this->jsonResponse(['sent' => $sent]);
+        $job = $this->findJob((int) $request->param('ID'));
+        if (!$job) {
+            return $this->jsonResponse(['error' => 'not_found'], 404);
+        }
+        if (!$job->canEdit()) {
+            return $this->jsonResponse(['error' => 'forbidden'], 403);
+        }
+        $job->Enabled = true;
+        $job->write();
+        return $this->jsonResponse($this->buildState());
     }
 
     /**
@@ -284,6 +290,8 @@ class SchedulerJobsField extends GridField
                 'title' => (string) $job->getTitle(),
                 'description' => (string) $job->Description,
                 'enabled' => (bool) $job->Enabled,
+                'autoDisabledAt' => $job->isAutoDisabled() ? $this->isoDate((string) $job->AutoDisabledAt) : null,
+                'consecutiveFailures' => (int) $job->ConsecutiveFailures,
                 'schedule' => $describer->describe((string) $job->CronExpression),
                 'cron' => (string) $job->CronExpression,
                 'nextRun' => $nextRun?->format(DATE_ATOM),
@@ -348,7 +356,7 @@ class SchedulerJobsField extends GridField
                 'run' => $this->Link('run'),
                 'sort' => $this->Link('sort'),
                 'delete' => $this->Link('delete'),
-                'notify' => $this->Link('notify'),
+                'enable' => $this->Link('enable'),
                 'create' => singleton(ScheduledJob::class)->canCreate() ? $this->Link('item/new') : null,
             ],
             'token' => ['name' => SecurityToken::inst()->getName(), 'value' => SecurityToken::inst()->getValue()],
@@ -385,6 +393,9 @@ class SchedulerJobsField extends GridField
             'running' => _t(__CLASS__ . '.RUNNING', 'running'),
             'runningSince' => _t(__CLASS__ . '.RUNNING_SINCE', 'running since {date}'),
             'disabled' => _t(__CLASS__ . '.DISABLED', 'disabled'),
+            'autoDisabled' => _t(__CLASS__ . '.AUTO_DISABLED', 'disabled automatically'),
+            'autoDisabledInfo' => _t(__CLASS__ . '.AUTO_DISABLED_INFO', 'Disabled after {count} failures in a row on {date}.'),
+            'enable' => _t(__CLASS__ . '.ENABLE', 'Re-enable'),
             'skipHolidays' => _t(__CLASS__ . '.SKIP_HOLIDAYS', 'not on public holidays'),
             'locked' => _t(__CLASS__ . '.LOCKED', 'Sorting, adding and deleting are disabled while jobs are running.'),
             'noJobs' => _t(__CLASS__ . '.NO_JOBS', 'No jobs yet.'),

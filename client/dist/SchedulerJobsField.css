@@ -273,3 +273,29 @@
 .scheduler-jobs__delete:hover:not(:disabled) {
     color: #dc3545;
 }
+
+/* Job disabled by the scheduler after repeated failures */
+.scheduler-jobs__badge.is-error {
+    background: #f8d7da;
+    color: #842029;
+}
+
+.scheduler-jobs__auto-disabled {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.75rem;
+    margin-top: 0.35rem;
+    color: #842029;
+}
+
+.scheduler-jobs__auto-disabled small {
+    display: inline;
+    margin: 0;
+    color: inherit;
+}
+
+.scheduler-jobs__enable {
+    padding: 0.1rem 0.5rem;
+    line-height: 1.4;
+}

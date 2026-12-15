@@ -126,6 +126,26 @@ class SchedulerJobsFieldTest extends FunctionalTest
         self::assertNull(ScheduledJob::get()->byID($this->jobs[0]->ID));
     }
 
+    /** Re-enabling an automatically disabled job switches it on and resets the counter. */
+    public function testEnableResetsAutoDisabledJob(): void
+    {
+        $job = $this->jobs[0];
+        $job->Enabled = false;
+        $job->ConsecutiveFailures = 5;
+        $job->AutoDisabledAt = DBDatetime::now()->getValue();
+        $job->write();
+
+        $state = $this->getJson(self::FIELD_URL . 'state');
+        self::assertNotNull($state['jobs'][0]['autoDisabledAt']);
+
+        $response = $this->post(self::FIELD_URL . 'enable/' . $job->ID, $this->withToken([]));
+        self::assertSame(200, $response->getStatusCode());
+        $job = ScheduledJob::get()->byID($job->ID);
+        self::assertTrue((bool) $job->Enabled);
+        self::assertSame(0, (int) $job->ConsecutiveFailures);
+        self::assertFalse($job->isAutoDisabled());
+    }
+
     /** A run that cannot start (no CLI user) is finalised as failed instead of staying "running". */
     public function testRunFailingBeforeStartIsFinalised(): void
     {
@@ -151,6 +171,7 @@ class SchedulerJobsFieldTest extends FunctionalTest
         self::assertSame(JobStatus::FAILURE, $job->LastStatus);
         self::assertStringContainsString('cli_user_email', (string) $job->LastMessage);
         self::assertSame(JobStatus::FAILURE, ScheduledJobRun::get()->byID($run->ID)->Status);
+        self::assertSame(1, (int) $job->ConsecutiveFailures);
     }
 
     /**

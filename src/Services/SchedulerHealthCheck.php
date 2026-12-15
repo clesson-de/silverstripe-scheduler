@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Clesson\Silverstripe\Scheduler\Services;
 
+use Clesson\Silverstripe\Scheduler\Models\ScheduledJob;
 use Clesson\Silverstripe\Scheduler\Models\SchedulerConfig;
 use Clesson\Silverstripe\Scheduler\Tasks\ScheduledJobExecuteTask;
 use Clesson\Silverstripe\Scheduler\Tasks\SchedulerRunTask;
@@ -62,9 +63,40 @@ class SchedulerHealthCheck
         if ($issue) {
             $issues[] = $issue;
         }
+        $issue = $this->checkAutoDisabledJobs();
+        if ($issue) {
+            $issues[] = $issue;
+        }
 
         usort($issues, static fn(array $a, array $b): int => ($a['level'] === self::LEVEL_ERROR ? 0 : 1) <=> ($b['level'] === self::LEVEL_ERROR ? 0 : 1));
         return $issues;
+    }
+
+    /**
+     * Reports jobs the scheduler disabled after repeated failures.
+     *
+     * @return array{level: string, code: string, title: string, message: string, command: string|null}|null
+     */
+    private function checkAutoDisabledJobs(): ?array
+    {
+        $jobs = ScheduledJob::get()->filter(['Enabled' => false, 'AutoDisabledAt:not' => null]);
+        $count = $jobs->count();
+        if ($count === 0) {
+            return null;
+        }
+        $titles = [];
+        foreach ($jobs as $job) {
+            $titles[] = '„' . $job->getTitle() . '“';
+        }
+        return $this->issue(self::LEVEL_WARNING, 'jobs_auto_disabled', _t(
+            __CLASS__ . '.JOBS_AUTO_DISABLED_TITLE',
+            '{count} job(s) disabled automatically',
+            ['count' => $count]
+        ), _t(
+            __CLASS__ . '.JOBS_AUTO_DISABLED',
+            'These jobs failed {limit} times in a row and no longer run: {jobs}. Check the error in the list or the history, then re-enable the job.',
+            ['limit' => ScheduledJob::getMaxConsecutiveFailures(), 'jobs' => implode(', ', $titles)]
+        ));
     }
 
     /**

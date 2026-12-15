@@ -200,8 +200,6 @@
 
             const segments = this.buildSegments(jobs);
             this.progress.hidden = false;
-            const failed = [];
-
             for (let i = 0; i < jobs.length; i++) {
                 const job = jobs[i];
                 this.runAll = { index: i, total: jobs.length, jobId: job.id };
@@ -222,7 +220,6 @@
                 stopProgress();
                 const ok = Boolean(result && result.lastStatus === this.config.successStatus);
                 if (!ok) {
-                    failed.push(job.id);
                     if (result) this.message = format(this.t.stepFailed, { title: job.title, message: result.lastStatusLabel });
                 }
                 segments[i].fill.style.width = '100%';
@@ -233,9 +230,6 @@
             this.runAll = null;
             this.message = this.t.done;
             this.render();
-            if (failed.length) {
-                this.request(this.config.urls.notify, { ids: failed }).catch(() => { /* failure is already visible */ });
-            }
             window.setTimeout(() => {
                 if (this.runAll) return;
                 this.progress.hidden = true;
@@ -246,6 +240,12 @@
 
         sortJobs(ids) {
             this.request(this.config.urls.sort, { ids: ids })
+                .then(state => this.applyState(state))
+                .catch(() => this.refresh());
+        }
+
+        enableJob(job) {
+            this.request(this.config.urls.enable + '/' + job.id, {})
                 .then(state => this.applyState(state))
                 .catch(() => this.refresh());
         }
@@ -362,8 +362,9 @@
                 el('td', { class: 'scheduler-jobs__col-icon' }, [this.renderIcon(job)]),
                 el('td', { class: 'scheduler-jobs__col-task' }, [
                     el('span', { class: 'scheduler-jobs__title', text: job.title }),
-                    job.enabled ? null : el('span', { class: 'scheduler-jobs__badge', text: this.t.disabled }),
+                    this.renderStateBadge(job),
                     job.description ? el('small', { class: 'scheduler-jobs__description', text: job.description }) : null,
+                    this.renderAutoDisabled(job),
                 ]),
                 el('td', { class: 'scheduler-jobs__col-schedule', title: job.cron }, [
                     el('span', { text: job.schedule }),
@@ -378,6 +379,35 @@
                 el('td', { class: 'scheduler-jobs__col-actions' }, this.renderActions(job, locked)),
             );
             return row;
+        }
+
+        renderStateBadge(job) {
+            if (job.enabled) return null;
+            if (!job.autoDisabledAt) return el('span', { class: 'scheduler-jobs__badge', text: this.t.disabled });
+            return el('span', {
+                class: 'scheduler-jobs__badge is-error',
+                title: job.lastMessage || null,
+                text: this.t.autoDisabled,
+            });
+        }
+
+        /** Why the scheduler disabled the job, with a button to switch it back on. */
+        renderAutoDisabled(job) {
+            if (job.enabled || !job.autoDisabledAt) return null;
+            return el('div', { class: 'scheduler-jobs__auto-disabled' }, [
+                el('small', {
+                    text: format(this.t.autoDisabledInfo, {
+                        count: job.consecutiveFailures,
+                        date: this.formatDate(job.autoDisabledAt),
+                    }),
+                }),
+                job.canEdit ? el('button', {
+                    type: 'button',
+                    class: 'btn btn-sm btn-outline-primary scheduler-jobs__enable',
+                    text: this.t.enable,
+                    onclick: () => this.enableJob(job),
+                }) : null,
+            ]);
         }
 
         renderIcon(job) {

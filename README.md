@@ -47,15 +47,27 @@ dadurch keine nachfolgenden Jobs.
 - **„Jetzt ausführen“ (▶) pro Zeile** und **„Alle Tasks nacheinander
   ausführen“** mit segmentierter Progressbar (Farbe pro Task, Breite
   proportional zur letzten Laufzeit). Die laufende Zeile wird hervorgehoben,
-  das Icon zeigt ⏳ und danach ✓ bzw. ✗. Bei Fehlern werden die unter
-  „Einstellungen“ hinterlegten Mitglieder per E-Mail benachrichtigt.
+  das Icon zeigt ⏳ und danach ✓ bzw. ✗.
+- **Automatische Deaktivierung** — nach `max_consecutive_failures`
+  Fehlschlägen in Folge (Standard 5, `0` = kein Limit, nicht empfohlen) wird
+  ein Job deaktiviert. Ein erfolgreicher Lauf setzt den Zähler zurück,
+  Zeitüberschreitungen zählen als Fehlschlag. In der Liste steht dann
+  „automatisch deaktiviert“ mit Zeitpunkt, der letzte Fehler im Tooltip und
+  ein Button „Wieder aktivieren“; zusätzlich erscheint ein Hinweis über der
+  Liste, und der Verlaufseintrag vermerkt die Deaktivierung.
+- **E-Mail bei Fehlern** an die unter „Einstellungen“ hinterlegten
+  Mitglieder — für automatische und manuelle Läufe, aber nur beim ersten
+  Fehlschlag einer Serie und noch einmal bei der automatischen
+  Deaktivierung. Testläufe eines deaktivierten Jobs schicken keine Mail.
 - **Funktionsprüfung im CMS** — über der Job-Liste erscheinen Hinweise
   (`HintField` aus `clesson-de/silverstripe-hints`, rot für Fehler, gelb für
   Warnungen), wenn
   `cli_user_email` für Runner oder Executor fehlt bzw. zu keinem Mitglied
   passt, oder wenn der Runner länger als 7 Minuten nicht mehr vom Server-Cron
   aufgerufen wurde (bzw. noch nie). Der Runner speichert dazu bei jedem
-  Aufruf ein Lebenszeichen (`SchedulerConfig.RunnerLastSeenAt`).
+  Aufruf ein Lebenszeichen (`SchedulerConfig.RunnerLastSeenAt`). Manuelle
+  Läufe im CMS zählen dafür nicht. Automatisch deaktivierte Jobs werden
+  ebenfalls gemeldet.
 - **Darstellung pro Task konfigurierbar** (Icon, Farbe) per YAML auf der
   Task-Klasse, mit eigenem Default-Icon.
 - **Subprozess-Isolation**: jeder Job läuft in einem eigenen
@@ -102,6 +114,9 @@ Clesson\Silverstripe\Scheduler\Services\JobRunnerService:
 
 Clesson\Silverstripe\Scheduler\Services\SchedulerHealthCheck:
   runner_max_age_minutes: 7  # ab dann gilt der Server-Cron als ausgefallen
+
+Clesson\Silverstripe\Scheduler\Models\ScheduledJob:
+  max_consecutive_failures: 5  # Fehlschläge in Folge bis zur Deaktivierung; 0 = kein Limit
 
 Clesson\Silverstripe\Scheduler\Forms\SchedulerJobsField:
   refresh_seconds: 10        # Aktualisierung der Job-Liste im Ruhezustand
@@ -223,7 +238,8 @@ silverstripe-scheduler/
     ├── Services/
     │   ├── JobRunnerService.php
     │   ├── CronDescriber.php             # Cron-Ausdruck → Klartext
-    │   ├── FailureNotificationService.php
+    │   ├── FailureNotificationService.php  # Mails bei Fehler / Deaktivierung
+    │   ├── JobOutcomeService.php         # Fehlerzähler + automatische Deaktivierung
     │   ├── SchedulerHealthCheck.php      # CLI-User + Runner-Lebenszeichen
     │   └── GermanHolidays.php
     └── Tasks/
@@ -313,7 +329,12 @@ Endpoints relativ zur Feld-URL (`admin/scheduler/EditForm/field/Jobs/…`):
 | `run/$ID`    | POST    | Job im detached Subprozess starten.                    |
 | `sort`       | POST    | Neue Reihenfolge (`ids[]`); 409, solange ein Job läuft. |
 | `delete/$ID` | POST    | Job löschen; 409, solange ein Job läuft.               |
-| `notify`     | POST    | Fehler-Mail für `ids[]` eines Gesamtdurchlaufs.        |
+| `enable/$ID` | POST    | Job wieder aktivieren, setzt den Fehlerzähler zurück.  |
+
+Das Ergebnis jedes Laufs bucht `JobOutcomeService` genau einmal: der
+Executor nach dem Lauf, der Runner nur, wenn der Executor abgestürzt oder
+in den Timeout gelaufen ist, und die Stale-Detection für hängengebliebene
+Läufe.
 
 POST-Requests brauchen das Security-Token. Ein `RunningSince`-Lock gilt als
 veraltet, wenn er älter als `MaxRuntimeSeconds` (bzw.

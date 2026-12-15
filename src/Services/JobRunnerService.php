@@ -169,6 +169,17 @@ class JobRunnerService
 
         $durationMs = (int) round((microtime(true) - $started) * 1000);
 
+        // The executor finalises the run and books the outcome itself. Only
+        // when it could not (crash, timeout) does the runner take over, so
+        // that every run is counted exactly once.
+        /** @var ScheduledJobRun|null $finalised */
+        $finalised = ScheduledJobRun::get()->byID((int) $run->ID);
+        if ($finalised && $finalised->Status !== JobStatus::RUNNING) {
+            $output->writeln(sprintf('  → %s (exit %d, %d ms)', $finalised->Status, $exitCode, $durationMs));
+            return;
+        }
+        $job = ScheduledJob::get()->byID((int) $job->ID) ?? $job;
+
         $run->Status = $status;
         $run->FinishedAt = DBDatetime::now()->getValue();
         $run->DurationMs = $durationMs;
@@ -183,6 +194,8 @@ class JobRunnerService
         $job->LastDurationMs = $durationMs;
         $job->RunningSince = null;
         $job->write();
+
+        JobOutcomeService::create()->record($job, $status, $run);
 
         $output->writeln(sprintf(
             '  → %s (exit %d, %d ms)',
@@ -257,6 +270,8 @@ class JobRunnerService
         $job->LastStatus = JobStatus::TIMEOUT;
         $job->RunningSince = null;
         $job->write();
+
+        JobOutcomeService::create()->record($job, JobStatus::TIMEOUT, $lastRun);
     }
 
     /**
