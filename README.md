@@ -209,7 +209,7 @@ silverstripe-scheduler/
 ├── client/dist/                 # shipped assets (composer vendor-expose)
 │   ├── CronScheduleField.js/.css
 │   └── SchedulerJobsField.js/.css  # live job list
-├── lang/                        # de.yml, en.yml
+├── lang/                        # en, de, fr, it, nl, es
 ├── templates/                   # SchedulerJobsField.ss (mount point)
 └── src/
     ├── Admins/SchedulerAdmin.php
@@ -366,9 +366,12 @@ once it is unchanged.
 
 ### Translations
 
-All CMS strings are maintained via `_t(__CLASS__ . '.KEY', 'Default')` in
-`lang/de.yml` + `lang/en.yml`. When adding new fields or buttons, always
-keep both language files in sync.
+The CMS is available in English, German, French, Italian, Dutch and
+Spanish. All CMS strings are maintained via `_t(__CLASS__ . '.KEY', 'Default')`
+in `lang/en.yml`, `de.yml`, `fr.yml`, `it.yml`, `nl.yml` and `es.yml`. When
+adding or changing a key, update all six files with the same keys in the same
+order; `TranslationFilesTest` fails on missing or extra keys and on changed
+placeholders.
 
 ---
 
