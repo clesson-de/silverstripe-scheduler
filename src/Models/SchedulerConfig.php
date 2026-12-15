@@ -138,7 +138,7 @@ class SchedulerConfig extends DataObject
         );
         $notifyField->setDescription(_t(
             __CLASS__ . '.NOTIFY_MEMBERS_DESC',
-            'Empfänger einer Benachrichtigungs-E-Mail, wenn beim „Alle Tasks nacheinander"-Durchlauf ein oder mehrere Tasks fehlgeschlagen sind.'
+            'Members to email on the first failure of a task in a series and when a task is disabled automatically.'
         ));
         $fields->addFieldToTab('Root.Main', $jobsField);
         $fields->fieldByName('Root.Main')->setTitle($this->fieldLabel('Jobs'));

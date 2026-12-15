@@ -7,7 +7,7 @@ en:
     RUNS: 'History'
     SETTINGS: 'Settings'
     NOTIFY_MEMBERS: 'Notify on failure'
-    NOTIFY_MEMBERS_DESC: 'Members to email whenever one or more tasks fail during a full run.'
+    NOTIFY_MEMBERS_DESC: 'Members to email on the first failure of a task in a series and when a task is disabled automatically.'
   Clesson\Silverstripe\Scheduler\Models\ScheduledJob:
     DESCRIPTION: 'Description'
     DESCRIPTION_DESC: 'Optional note about this job.'
