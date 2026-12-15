@@ -1,84 +1,80 @@
 # silverstripe-scheduler
 
-Zentralisierter Task-Scheduler für **Silverstripe 6**.
+Centralised task scheduler for **Silverstripe 6**.
 
-Statt für jeden `BuildTask` einen eigenen System-Cron anzulegen, verwaltet
-dieses Modul eine im CMS pflegbare Liste geplanter Jobs. Ein einziger
-Server-Cron ruft alle paar Minuten den Master-Runner auf, der ermittelt,
-welche Jobs fällig sind, und startet jeden fälligen Job in einem
-**isolierten Subprozess** — Fehler und Timeouts einzelner Jobs blockieren
-dadurch keine nachfolgenden Jobs.
+Instead of setting up a separate system cron for every `BuildTask`, this
+module manages a list of scheduled jobs that is maintained in the CMS. A
+single server cron calls the master runner every few minutes. The runner
+determines which jobs are due and starts each due job in an **isolated
+subprocess**, so errors and timeouts of one job do not block the jobs after
+it.
 
-## Voraussetzungen / Supported versions
+## Requirements
 
-- PHP 8.5 oder neuer (`^8.5`).
-- SilverStripe CMS **6.x** (`silverstripe/framework ^6.0` und
+- PHP 8.5 or newer (`^8.5`).
+- Silverstripe CMS **6.x** (`silverstripe/framework ^6.0` and
   `silverstripe/admin ^3.0`).
-- `clesson-de/silverstripe-gridfield-pro ^2` (Verlauf) und
-  `clesson-de/silverstripe-hints ^1` (Hinweise der Funktionsprüfung).
+- `clesson-de/silverstripe-gridfield-pro ^2` (history) and
+  `clesson-de/silverstripe-hints ^1` (health check hints).
 
 ---
 
 ## Features
 
-- **Live-Job-Liste** (`SchedulerJobsField`) — eigene, skriptgesteuerte
-  Tabelle statt GridField: Icon pro Task, Taskname mit Beschreibung darunter,
-  Zeitplan im Klartext („täglich um 02:00 Uhr“, „Mo–Fr um 06:30 Uhr“) mit
-  nächstem Lauf, letzter Lauf mit Dauer und Status (Fehlermeldung als
-  Tooltip). Deaktivierte Jobs erscheinen durchgestrichen. Der Zustand wird
-  alle 10 Sekunden (während eines Laufs alle 1,5 Sekunden) vom Server
-  nachgeladen, ohne Seiten-Reload.
+- **Live job list** (`SchedulerJobsField`): a custom, script-driven table
+  instead of a GridField. It shows an icon per task, the task name with its
+  description below, the schedule in plain language ("daily at 02:00",
+  "Mon–Fri at 06:30") with the next run, and the last run with duration and
+  status (error message as tooltip). Disabled jobs are shown struck through.
+  The state is reloaded from the server every 10 seconds (every 1.5 seconds
+  while a job is running), without a page reload.
 - **History toolbar** with a left-aligned search over task class names, job
-  descriptions, output and error output. Uses the same Enter/X controls and
-  retains the existing history limit and sorting. A status dropdown combines
-  with the search to show successful or failed runs; "All statuses" removes
-  this restriction and includes running, pending, skipped and timed-out runs.
-- **CMS-Verwaltung** über `SingleRecordAdmin` — kein `ModelAdmin`.
-- **Benutzerfreundlicher Cron-Editor** (`CronScheduleField`) mit Presets
-  (alle X Minuten / stündlich / täglich / wöchentlich / monatlich),
-  Wochentag-Chips und Live-Preview. Speichert intern eine
-  Standard-Cron-Expression.
-- **Feiertagsoption**: pro Job kann „an deutschen Feiertagen überspringen"
-  aktiviert werden (`GermanHolidays`-Service, Gauß-Osterformel — keine
-  externen Dependencies).
-- **Sortieren per Drag & Drop, Bearbeiten, Löschen, Hinzufügen** direkt in
-  der Liste. Solange ein Job läuft, sind Sortieren, Löschen und Hinzufügen
-  gesperrt — im Browser und serverseitig (HTTP 409).
-- **„Jetzt ausführen“ (▶) pro Zeile** und **„Alle Tasks nacheinander
-  ausführen“** mit segmentierter Progressbar (Farbe pro Task, Breite
-  proportional zur letzten Laufzeit). Die laufende Zeile wird hervorgehoben,
-  das Icon zeigt ⏳ und danach ✓ bzw. ✗.
-- **Automatische Deaktivierung** — nach `max_consecutive_failures`
-  Fehlschlägen in Folge (Standard 5, `0` = kein Limit, nicht empfohlen) wird
-  ein Job deaktiviert. Ein erfolgreicher Lauf setzt den Zähler zurück,
-  Zeitüberschreitungen zählen als Fehlschlag. In der Liste steht dann
-  „automatisch deaktiviert“ mit Zeitpunkt, der letzte Fehler im Tooltip und
-  ein Button „Wieder aktivieren“; zusätzlich erscheint ein Hinweis über der
-  Liste, und der Verlaufseintrag vermerkt die Deaktivierung.
-- **E-Mail bei Fehlern** an die unter „Einstellungen“ hinterlegten
-  Mitglieder — für automatische und manuelle Läufe, aber nur beim ersten
-  Fehlschlag einer Serie und noch einmal bei der automatischen
-  Deaktivierung. Testläufe eines deaktivierten Jobs schicken keine Mail.
-- **Funktionsprüfung im CMS** — über der Job-Liste erscheinen Hinweise
-  (`HintField` aus `clesson-de/silverstripe-hints`, rot für Fehler, gelb für
-  Warnungen), wenn
-  `cli_user_email` für Runner oder Executor fehlt bzw. zu keinem Mitglied
-  passt, oder wenn der Runner länger als 7 Minuten nicht mehr vom Server-Cron
-  aufgerufen wurde (bzw. noch nie). Der Runner speichert dazu bei jedem
-  Aufruf ein Lebenszeichen (`SchedulerConfig.RunnerLastSeenAt`). Manuelle
-  Läufe im CMS zählen dafür nicht. Automatisch deaktivierte Jobs werden
-  ebenfalls gemeldet.
-- **Darstellung pro Task konfigurierbar** (Icon, Farbe) per YAML auf der
-  Task-Klasse, mit eigenem Default-Icon.
-- **Subprozess-Isolation**: jeder Job läuft in einem eigenen
-  `sake`-Aufruf; Fatal-Errors oder Segfaults betreffen nur den Job selbst.
-- **Timeout pro Job** (`MaxRuntimeSeconds`).
-- **Stale-Detection**: hängengebliebene Jobs werden nach Ablauf ihres
-  Timeouts automatisch als `TIMEOUT` markiert und wieder freigegeben.
-- **Global Lock**: verhindert Overlap, wenn ein Runner-Lauf länger dauert
-  als das Cron-Intervall.
-- **Historie** aller Läufe (Status, Exit-Code, Dauer, stdout/stderr) im
-  CMS einsehbar — pro Job und global.
+  descriptions, output and error output. It uses the same Enter/X controls
+  and keeps the existing history limit and sorting. A status dropdown
+  combines with the search to show successful or failed runs; "All statuses"
+  removes this restriction and includes running, pending, skipped and
+  timed-out runs.
+- **CMS administration** via `SingleRecordAdmin`, not `ModelAdmin`.
+- **User-friendly cron editor** (`CronScheduleField`) with presets (every X
+  minutes / hourly / daily / weekly / monthly), weekday chips and a live
+  preview. It stores a standard cron expression internally.
+- **Public holiday option**: "Skip on public holidays" can be enabled per
+  job (`GermanHolidays` service, Gauss Easter algorithm, no external
+  dependencies).
+- **Drag & drop sorting, editing, deleting and adding** directly in the
+  list. While a job is running, sorting, deleting and adding are locked, both
+  in the browser and on the server (HTTP 409).
+- **"Run job now" (▶) per row** and **"Run all tasks in sequence"** with a
+  segmented progress bar (one colour per task, width proportional to the last
+  runtime). The running row is highlighted; its icon shows ⏳ and then ✓ or ✗.
+- **Automatic disabling**: after `max_consecutive_failures` failures in a
+  row (default 5, `0` = no limit, not recommended) a job is disabled. A
+  successful run resets the counter; timeouts count as failures. The list
+  then shows "disabled automatically" with the time, the last error as a
+  tooltip and a "Re-enable" button. A hint also appears above the list, and
+  the history entry records the deactivation.
+- **Email on failure** to the members selected under "Settings", for
+  automatic and manual runs, but only on the first failure of a series and
+  once more when the job is disabled automatically. Test runs of a disabled
+  job send no email.
+- **Health check in the CMS**: hints appear above the job list
+  (`HintField` from `clesson-de/silverstripe-hints`, red for errors, yellow
+  for warnings) when `cli_user_email` is missing for the runner or the
+  executor or matches no member, or when the server cron has not called the
+  runner for more than 7 minutes (or never). For this, the runner stores a
+  heartbeat on every call (`SchedulerConfig.RunnerLastSeenAt`). Manual runs
+  in the CMS do not count. Automatically disabled jobs are reported as well.
+- **Configurable appearance per task** (icon, colour) via YAML on the task
+  class, with a default icon of its own.
+- **Subprocess isolation**: every job runs in its own `sake` call; fatal
+  errors or segfaults affect only that job.
+- **Timeout per job** (`MaxRuntimeSeconds`).
+- **Stale detection**: jobs that hang are marked as `TIMEOUT` automatically
+  once their timeout has passed, and are released again.
+- **Global lock**: prevents overlap when a runner pass takes longer than the
+  cron interval.
+- **History** of all runs (status, exit code, duration, stdout/stderr),
+  viewable in the CMS, per job and globally.
 
 ---
 
@@ -89,7 +85,7 @@ composer require clesson-de/silverstripe-scheduler
 sake db:build --flush
 ```
 
-Server-Cron (Beispiel alle 5 Minuten):
+Server cron (example: every 5 minutes):
 
 ```
 */5 * * * * /path/to/project/vendor/bin/sake tasks:scheduler-run >/dev/null 2>&1
@@ -97,9 +93,9 @@ Server-Cron (Beispiel alle 5 Minuten):
 
 ---
 
-## Konfiguration / Configuration
+## Configuration
 
-Beispiel `app/_config/scheduler.yml`:
+Example `app/_config/scheduler.yml`:
 
 ```yaml
 Clesson\Silverstripe\Scheduler\Tasks\SchedulerRunTask:
@@ -110,78 +106,71 @@ Clesson\Silverstripe\Scheduler\Tasks\ScheduledJobExecuteTask:
 
 Clesson\Silverstripe\Scheduler\Services\JobRunnerService:
   default_subprocess_timeout: 900
-  sake_binary: ''            # leer = auto-detect $BASE_PATH/vendor/bin/sake
+  sake_binary: ''            # empty = auto-detect $BASE_PATH/vendor/bin/sake
 
 Clesson\Silverstripe\Scheduler\Services\SchedulerHealthCheck:
-  runner_max_age_minutes: 7  # ab dann gilt der Server-Cron als ausgefallen
+  runner_max_age_minutes: 7  # after this the server cron counts as failed
 
 Clesson\Silverstripe\Scheduler\Models\ScheduledJob:
-  max_consecutive_failures: 5  # Fehlschläge in Folge bis zur Deaktivierung; 0 = kein Limit
+  max_consecutive_failures: 5  # failures in a row before disabling; 0 = no limit
 
 Clesson\Silverstripe\Scheduler\Forms\SchedulerJobsField:
-  refresh_seconds: 10        # Aktualisierung der Job-Liste im Ruhezustand
-  running_poll_ms: 1500      # Aktualisierung, solange ein Job läuft
+  refresh_seconds: 10        # job list refresh while idle
+  running_poll_ms: 1500      # refresh while a job is running
 ```
 
-### Darstellung pro Task
+The `cli_user_email` belongs to a CMS user with the permissions the
+targeted BuildTasks need. The runner sets this user via
+`Security::setCurrentUser()` before it runs the target task. The same email
+is propagated to the target task via `Config::modify()`, so tasks with their
+own `cli_user_email` config do not have to be maintained separately.
 
-Optional lässt sich auf jeder `BuildTask`-Klasse — auch aus fremden Modulen —
-festlegen, wie sie in der Job-Liste erscheint:
+### Appearance per task
+
+Optionally, any `BuildTask` class, including ones from other modules, can
+define how it appears in the job list:
 
 ```yaml
 SilverStripe\Dev\Tasks\CleanupTestDatabasesTask:
-  scheduler_icon: 'font-icon-trash'                   # Silverstripe-Admin-Icon …
-  # scheduler_icon: 'vendor/module:client/icons/task.svg'  # … oder Bild/Modul-Ressource
-  scheduler_color: '#20c997'                          # Icon- und Fortschrittsfarbe
+  scheduler_icon: 'font-icon-trash'                   # Silverstripe admin icon …
+  # scheduler_icon: 'vendor/module:client/icons/task.svg'  # … or image/module resource
+  scheduler_color: '#20c997'                          # icon and progress colour
 ```
 
-Ohne `scheduler_icon` erscheint ein Default-Icon (Terminal mit `>_`), ohne
-`scheduler_color` eine Farbe aus `SchedulerJobsField.palette`.
-
-Die `cli_user_email` gehört einem CMS-User mit den Rechten, die die
-angesprochenen BuildTasks brauchen. Der Runner setzt diesen User als
-`Security::setCurrentUser()`, bevor er die Ziel-Task ausführt. Die gleiche
-E-Mail wird per `Config::modify()` an die Ziel-Task propagiert, damit
-Tasks mit eigener `cli_user_email`-Config nicht separat gepflegt werden
-müssen.
+Without `scheduler_icon` a default icon (a terminal with `>_`) is shown;
+without `scheduler_color` a colour from `SchedulerJobsField.palette` is used.
 
 ---
 
-## Verwendung / Usage
+## Usage
 
-1. Im CMS **„Scheduler"** öffnen.
-2. Auf dem Tab **Jobs** einen neuen Eintrag anlegen:
-   - **Beschreibung** (optional): freier Text.
-   - **Task**: Dropdown mit allen registrierten `BuildTask`-Klassen (außer
-     Runner und Executor selbst — sonst gäbe es Endlosschleifen).
-   - **Zeitplan**: über den `CronScheduleField`-Editor konfigurieren.
-   - **An Feiertagen überspringen** (optional).
-   - **Max. Laufzeit** (`0` = unbegrenzt).
-   - **Aktiviert**: Toggle.
-   - **Reihenfolge**: per Drag & Drop in der Liste.
-3. Der Master-Runner erledigt den Rest. Ergebnisse landen im Tab **Verlauf**.
+1. Open **"Scheduler"** in the CMS.
+2. On the **Jobs** tab, create a new entry:
+   - **Description** (optional): free text.
+   - **Task**: dropdown with all registered `BuildTask` classes (except the
+     runner and the executor themselves, which would cause endless loops).
+   - **Schedule**: configure it with the `CronScheduleField` editor.
+   - **Skip on public holidays** (optional).
+   - **Max runtime** (`0` = unlimited).
+   - **Enabled**: toggle.
+   - **Order**: drag & drop in the list.
+3. The master runner does the rest. Results end up on the **History** tab.
 
-Der Master-Runner muss alle 5 Minuten vom Server-Cron aufgerufen werden:
+The server cron must call the master runner every 5 minutes:
 
 ```
-*/5 * * * * /pfad/zum/projekt/vendor/bin/sake tasks:scheduler-run
+*/5 * * * * /path/to/project/vendor/bin/sake tasks:scheduler-run
 ```
 
-Fehlt der Cron oder ist er ausgefallen, weist die Job-Liste nach 7 Minuten
-darauf hin (`SchedulerHealthCheck.runner_max_age_minutes`).
+If the cron is missing or has stopped, the job list points this out after
+7 minutes (`SchedulerHealthCheck.runner_max_age_minutes`).
 
 ---
 
-## Lizenz / License
-
-Dieses Modul wird unter der MIT-Lizenz bereitgestellt; siehe [LICENSE](LICENSE).
-
----
-
-## Architektur
+## Architecture
 
 ```
-Server-Cron  ──►  sake tasks:scheduler-run
+Server cron  ──►  sake tasks:scheduler-run
                        │
                        ▼
                   SchedulerRunTask
@@ -189,9 +178,9 @@ Server-Cron  ──►  sake tasks:scheduler-run
                        ▼
                   JobRunnerService::runDueJobs()
                        │
-                       ├─► globaler File-Lock
+                       ├─► global file lock
                        │
-                       ├─► für jeden fälligen Job:
+                       ├─► for each due job:
                        │     subprocess: sake tasks:scheduled-job-execute --jobID=X [--runID=Y]
                        │        │
                        │        ▼
@@ -201,46 +190,46 @@ Server-Cron  ──►  sake tasks:scheduler-run
                        │     $task = Injector::create($job->TaskClass)
                        │     $task->run($input, new PolyOutput(..., new BufferedOutput()))
                        │
-                       └─► pro Lauf: ScheduledJobRun mit Status, Dauer,
-                                     Exit-Code, stdout, stderr
+                       └─► per run: ScheduledJobRun with status, duration,
+                                    exit code, stdout, stderr
 ```
 
-`JobRunnerService::dispatchJobDetached()` startet einen Job zusätzlich
-per `nohup … &` fully-detached — genutzt von den beiden UI-Buttons, damit
-das Backend nicht auf das Ende der Task wartet.
+`JobRunnerService::dispatchJobDetached()` additionally starts a job fully
+detached via `nohup … &`. Both UI buttons use it, so the backend does not
+wait for the task to finish.
 
 ---
 
-## Ordnerstruktur
+## Folder structure
 
 ```
 silverstripe-scheduler/
 ├── _config/config.yml           # extra_requirements + JobRunnerService defaults
 ├── _config.php
-├── client/dist/                 # ausgelieferte Assets (composer vendor-expose)
+├── client/dist/                 # shipped assets (composer vendor-expose)
 │   ├── CronScheduleField.js/.css
-│   └── SchedulerJobsField.js/.css  # Live-Job-Liste
+│   └── SchedulerJobsField.js/.css  # live job list
 ├── lang/                        # de.yml, en.yml
-├── templates/                   # SchedulerJobsField.ss (Mount-Point)
+├── templates/                   # SchedulerJobsField.ss (mount point)
 └── src/
     ├── Admins/SchedulerAdmin.php
     ├── Constants/JobStatus.php
     ├── Forms/
     │   ├── CronScheduleField.php
-    │   ├── SchedulerJobsField.php        # Live-Job-Liste + JSON-Endpoints
+    │   ├── SchedulerJobsField.php        # live job list + JSON endpoints
     │   ├── GridFieldConfig_RunsInSchedulerAdmin.php
     │   ├── GridFieldConfig_RunsInScheduledJob.php
     │   └── GridField/GridFieldFilter_RunStatus.php
     ├── Models/
-    │   ├── SchedulerConfig.php   # SingleRecord
+    │   ├── SchedulerConfig.php   # single record
     │   ├── ScheduledJob.php
     │   └── ScheduledJobRun.php
     ├── Services/
     │   ├── JobRunnerService.php
-    │   ├── CronDescriber.php             # Cron-Ausdruck → Klartext
-    │   ├── FailureNotificationService.php  # Mails bei Fehler / Deaktivierung
-    │   ├── JobOutcomeService.php         # Fehlerzähler + automatische Deaktivierung
-    │   ├── SchedulerHealthCheck.php      # CLI-User + Runner-Lebenszeichen
+    │   ├── CronDescriber.php             # cron expression → plain language
+    │   ├── FailureNotificationService.php  # emails on failure / deactivation
+    │   ├── JobOutcomeService.php         # failure counter + automatic disabling
+    │   ├── SchedulerHealthCheck.php      # CLI user + runner heartbeat
     │   └── GermanHolidays.php
     └── Tasks/
         ├── SchedulerRunTask.php          # command: tasks:scheduler-run
@@ -249,149 +238,151 @@ silverstripe-scheduler/
 
 ---
 
-## Entwickler-Hinweise
+## Developer notes
 
-Wenn du am Modul selbst arbeitest oder es erweiterst, beachte folgende
-Besonderheiten:
+If you work on the module itself or extend it, keep the following in mind.
 
-### BuildTask ist SS6-API
+### BuildTask is the SS6 API
 
-- `protected static string $commandName` (**nicht** `$segment`, das ist
-  SS4/5-Legacy) legt den Task-Namen fest. Silverstripe ergänzt für die CLI
-  automatisch das Präfix `tasks:`: aus `$commandName = 'scheduler-run'`
-  wird `sake tasks:scheduler-run`. Das Präfix gehört nicht in `$commandName`.
-  Ohne `$commandName` wird der Name aus dem vollständigen Klassennamen
-  abgeleitet. Die CLI-Beispiele verwenden den kanonischen Namen mit `tasks:`
-  statt des Browser-Pfads `dev/tasks/…`.
-- Signatur ist `run(InputInterface $input, PolyOutput $output): int`.
-  Wer eine Ziel-Task innerhalb einer eigenen Task ausführt, muss
-  `BufferedOutput` in ein `PolyOutput` wrappen:
+- `protected static string $commandName` (**not** `$segment`, which is
+  SS4/5 legacy) sets the task name. For the CLI, Silverstripe adds the prefix
+  `tasks:` automatically: `$commandName = 'scheduler-run'` becomes
+  `sake tasks:scheduler-run`. The prefix does not belong in `$commandName`.
+  Without `$commandName` the name is derived from the fully qualified class
+  name. The CLI examples use the canonical name with `tasks:` instead of the
+  browser path `dev/tasks/…`.
+- The signature is `run(InputInterface $input, PolyOutput $output): int`.
+  To run a target task inside your own task, wrap a `BufferedOutput` in a
+  `PolyOutput`:
   ```php
   $capture = new BufferedOutput();
   $output = new PolyOutput(PolyOutput::FORMAT_ANSI, $verb, false, $capture);
   $task->run($input, $output);
   ```
-- `validate()`-Return-Type ist `SilverStripe\Core\Validation\ValidationResult`.
+- The return type of `validate()` is
+  `SilverStripe\Core\Validation\ValidationResult`.
 
-### `sake`-CLI-Aufrufe
+### `sake` CLI calls
 
-Argumente **niemals** in Quotes zusammenfassen — Symfony Console würde den
-ganzen String als Command-Namen interpretieren:
+**Never** wrap the arguments in quotes; Symfony Console would interpret the
+whole string as the command name:
 
 ```php
-// FALSCH:
+// WRONG:
 sprintf('%s "tasks:scheduled-job-execute --jobID=%d"', $sake, $id);
-// RICHTIG:
+// RIGHT:
 sprintf('%s tasks:scheduled-job-execute --jobID=%d', $sake, $id);
 ```
 
-Detached-Aufrufe laufen als:
+Detached calls run as:
 
 ```
 nohup <sake> tasks:scheduled-job-execute --jobID=X --runID=Y > /tmp/…log 2>&1 &
 ```
 
-`Process::run()` kehrt sofort zurück, weil die Shell forkt und exit't.
+`Process::run()` returns immediately because the shell forks and exits.
 
-### Neue Task registrieren
+### Registering a new task
 
-Es reicht, einen `BuildTask` im Projekt zu haben. Er erscheint automatisch
-im Task-Dropdown, sobald er im Class-Manifest registriert ist. Runner und
-Executor filtern sich selbst heraus, damit keine Endlosschleifen möglich sind.
+Having a `BuildTask` in the project is enough. It appears in the task
+dropdown automatically once it is registered in the class manifest. The
+runner and the executor filter themselves out, so endless loops are not
+possible.
 
-Wenn deine Task eine eigene `cli_user_email`-Config verwendet, brauchst du
-nichts weiter zu tun — der Executor propagiert seine E-Mail per
-`Config::modify()->set($taskClass, 'cli_user_email', $email)` vor dem
-`run()`-Aufruf.
+If your task uses its own `cli_user_email` config, there is nothing else to
+do: the executor propagates its email via
+`Config::modify()->set($taskClass, 'cli_user_email', $email)` before calling
+`run()`.
 
-### Frontend-Assets
+### Frontend assets
 
-- Vanilla-JS, kein Build-Step, kein Framework — liegt direkt in
-  `client/dist/` und wird per `extra.expose` von Composer publiziert.
-- Nach Änderungen an Assets: `composer vendor-expose` und ggf.
-  Browser-Cache leeren (Silverstripe hängt kein `?m=…`-Query an).
-- Assets werden über `LeftAndMain.extra_requirements_*` in `_config/config.yml`
-  geladen. Reine Modul-Assets ohne Framework-JS-Abhängigkeit.
+- Vanilla JS, no build step, no framework. The files live directly in
+  `client/dist/` and are published by Composer via `extra.expose`.
+- After changing assets: run `composer vendor-expose` and clear the browser
+  cache if needed (Silverstripe does not append an `?m=…` query).
+- Assets are loaded via `LeftAndMain.extra_requirements_*` in
+  `_config/config.yml`. They are plain module assets without a dependency on
+  framework JS.
 
 ### SchedulerJobsField
 
-Erweitert `GridField` nur, um `GridFieldDetailForm` für die Routen
-`item/<ID>/edit` und `item/new` weiterzuverwenden; GridField-Markup wird
-nicht gerendert. Das Template liefert nur einen Mount-Point mit der
-Client-Konfiguration (URLs, Security-Token, Übersetzungen, Anfangszustand),
-den Rest baut `SchedulerJobsField.js` auf.
+Extends `GridField` only to reuse `GridFieldDetailForm` for the routes
+`item/<ID>/edit` and `item/new`; no GridField markup is rendered. The
+template only provides a mount point with the client configuration (URLs,
+security token, translations, initial state); `SchedulerJobsField.js`
+builds the rest.
 
-Endpoints relativ zur Feld-URL (`admin/scheduler/EditForm/field/Jobs/…`):
+Endpoints relative to the field URL (`admin/scheduler/EditForm/field/Jobs/…`):
 
-| Route        | Methode | Zweck                                                  |
-| ------------ | ------- | ------------------------------------------------------ |
-| `state`      | GET     | Zustand aller Jobs (Polling).                          |
-| `run/$ID`    | POST    | Job im detached Subprozess starten.                    |
-| `sort`       | POST    | Neue Reihenfolge (`ids[]`); 409, solange ein Job läuft. |
-| `delete/$ID` | POST    | Job löschen; 409, solange ein Job läuft.               |
-| `enable/$ID` | POST    | Job wieder aktivieren, setzt den Fehlerzähler zurück.  |
+| Route        | Method | Purpose                                                |
+| ------------ | ------ | ------------------------------------------------------ |
+| `state`      | GET    | State of all jobs (polling).                           |
+| `run/$ID`    | POST   | Start the job in a detached subprocess.                |
+| `sort`       | POST   | New order (`ids[]`); 409 while a job is running.       |
+| `delete/$ID` | POST   | Delete the job; 409 while a job is running.            |
+| `enable/$ID` | POST   | Re-enable the job and reset its failure counter.       |
 
-Das Ergebnis jedes Laufs bucht `JobOutcomeService` genau einmal: der
-Executor nach dem Lauf, der Runner nur, wenn der Executor abgestürzt oder
-in den Timeout gelaufen ist, und die Stale-Detection für hängengebliebene
-Läufe.
+`JobOutcomeService` records the outcome of every run exactly once: the
+executor after the run, the runner only if the executor crashed or timed
+out, and the stale detection for runs that hang.
 
-POST-Requests brauchen das Security-Token. Ein `RunningSince`-Lock gilt als
-veraltet, wenn er älter als `MaxRuntimeSeconds` (bzw.
-`JobRunnerService.default_subprocess_timeout`) plus 60 Sekunden ist — ein
-abgestürzter Subprozess sperrt die Liste also nicht dauerhaft.
+POST requests need the security token. A `RunningSince` lock counts as
+stale when it is older than `MaxRuntimeSeconds` (or
+`JobRunnerService.default_subprocess_timeout`) plus 60 seconds, so a crashed
+subprocess does not lock the list permanently.
 
 ### CronScheduleField
 
-- Wandelt Nutzereingaben in eine Standard-Cron-Expression
+- Converts user input into a standard cron expression
   (`*/15 * * * *`, `0 3 * * *`, …).
-- Widget ist rein clientseitig; der PHP-Teil ist eine schlanke Ableitung
-  von `TextField`, die die Assets lädt.
-- Vor dem Speichern wird der String zusätzlich mit
-  `Cron\CronExpression::isValidExpression()` validiert.
-- Round-Trip-Parsing im JS unterstützt die 5 Presets — unbekannte
-  Ausdrücke fallen auf den Advanced-Modus zurück (Direkteingabe).
+- The widget is purely client-side; the PHP part is a slim subclass of
+  `TextField` that loads the assets.
+- Before saving, the string is additionally validated with
+  `Cron\CronExpression::isValidExpression()`.
+- Round-trip parsing in JS supports the 5 presets; unknown expressions fall
+  back to advanced mode (direct input).
 
-### Feiertage
+### Public holidays
 
-`GermanHolidays::isHoliday(\DateTimeInterface $d): bool` deckt die
-9 bundesweit gesetzlichen Feiertage ab. Osterbezogene Termine kommen aus
-der Gauß'schen Osterformel — keine `ext-calendar`-Extension nötig.
-Landes- oder firmenspezifische Feiertage lassen sich per Extension oder
-Subclass ergänzen.
+`GermanHolidays::isHoliday(\DateTimeInterface $d): bool` covers the 9
+nationwide statutory public holidays in Germany. Easter-related dates come
+from the Gauss Easter algorithm, so the `ext-calendar` extension is not
+needed. State- or company-specific holidays can be added via an extension
+or a subclass.
 
-### Detached-Subprozesse & Betriebssystem
+### Detached subprocesses & operating system
 
-Das `nohup … &`-Pattern funktioniert nur unter Unix (Linux, macOS, WSL,
-DDEV-Container). Auf reinem Windows ohne WSL läuft der detached-Modus
-**nicht** — dort bitte den synchronen `runDueJobs()` per Cron nutzen.
+The `nohup … &` pattern only works on Unix (Linux, macOS, WSL, DDEV
+containers). On plain Windows without WSL the detached mode does **not**
+work; use the synchronous `runDueJobs()` via cron there.
 
-### Composer-Path-Repos & Class-Manifest
+### Composer path repos & class manifest
 
-Wird das Modul während der Entwicklung per Path-Repo mit `symlink: true`
-in ein Silverstripe-Projekt gemappt, entstehen unter Umständen
-Class-Manifest-Duplikate (Silverstripe scannt sowohl den Projekt-Root als
-auch `vendor/`). Abhilfe: das Modul im Root-`composer.json` als `replace`
-deklarieren und das Path-Repo entfernen, sobald es unverändert ist.
+If the module is mapped into a Silverstripe project during development via a
+path repo with `symlink: true`, class manifest duplicates can occur
+(Silverstripe scans both the project root and `vendor/`). Remedy: declare
+the module as `replace` in the root `composer.json` and remove the path repo
+once it is unchanged.
 
-### Übersetzungen
+### Translations
 
-Alle CMS-Strings sind über `_t(__CLASS__ . '.KEY', 'Default')` in
-`lang/de.yml` + `lang/en.yml` gepflegt. Beim Hinzufügen neuer Felder oder
-Buttons unbedingt beide Sprachdateien synchron halten.
+All CMS strings are maintained via `_t(__CLASS__ . '.KEY', 'Default')` in
+`lang/de.yml` + `lang/en.yml`. When adding new fields or buttons, always
+keep both language files in sync.
 
 ---
 
-## Grenzen
+## Limitations
 
-- Kleinste Auflösung: das Intervall des Server-Crons (typisch 5 Min.).
-- Langlaufende Jobs blockieren keine anderen, aber der Master-Runner
-  wartet auf ihr Ende. Bei Jobs > Cron-Intervall bewusst
-  `MaxRuntimeSeconds` setzen.
-- Kein Multi-Node-Locking: wenn mehrere App-Server denselben Cron laufen
-  lassen, muss auf einem File-Share oder DB-Lock zusätzlich synchronisiert
-  werden.
+- Smallest resolution: the interval of the server cron (typically 5 min).
+- Long-running jobs do not block other jobs, but the master runner waits
+  for them to finish. For jobs longer than the cron interval, set
+  `MaxRuntimeSeconds` deliberately.
+- No multi-node locking: if several app servers run the same cron, you need
+  additional synchronisation via a file share or a DB lock.
 
-## Lizenz
+---
 
-MIT
+## License
+
+This module is released under the MIT License; see [LICENSE](LICENSE).
