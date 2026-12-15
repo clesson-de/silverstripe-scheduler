@@ -1,0 +1,275 @@
+/* Live job list of the Scheduler admin (SchedulerJobsField). */
+
+.scheduler-jobs__toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.scheduler-jobs__run-all {
+    min-width: 220px;
+}
+
+.scheduler-jobs__new.disabled {
+    pointer-events: none;
+    opacity: 0.5;
+}
+
+/* Health check hints (HintField from clesson-de/silverstripe-hints) */
+.scheduler-jobs__health .hint-field__body pre {
+    margin: 0.5rem 0 0;
+    padding: 0.5rem 0.75rem;
+    background: rgba(255, 255, 255, 0.6);
+    border-radius: 4px;
+    white-space: pre-wrap;
+    word-break: break-all;
+}
+
+.scheduler-jobs__runner-info {
+    margin-top: 4px;
+    color: #6c757d;
+    font-size: 0.8em;
+    text-align: right;
+}
+
+/* Progress bar of "Run all" */
+.scheduler-jobs__segments {
+    display: flex;
+    width: 100%;
+    height: 18px;
+    background: #e9ecef;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.scheduler-jobs__segment {
+    position: relative;
+    height: 100%;
+    border-right: 1px solid rgba(255, 255, 255, 0.6);
+    background: rgba(0, 0, 0, 0.04);
+    overflow: hidden;
+}
+
+.scheduler-jobs__segment:last-child {
+    border-right: none;
+}
+
+.scheduler-jobs__segment.is-active {
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
+}
+
+.scheduler-jobs__segment.is-error .scheduler-jobs__fill {
+    background: #dc3545 !important;
+}
+
+.scheduler-jobs__fill {
+    height: 100%;
+    width: 0;
+    background: #0d6efd;
+    transition: width 0.2s linear;
+}
+
+.scheduler-jobs__message {
+    min-height: 1.4em;
+    margin: 8px 0;
+    font-size: 0.85em;
+    color: #015489;
+    text-align: center;
+}
+
+/* Table */
+.scheduler-jobs__table {
+    width: 100%;
+}
+
+.scheduler-jobs__table th {
+    white-space: nowrap;
+}
+
+.scheduler-jobs__table td {
+    vertical-align: middle;
+}
+
+.scheduler-jobs__table td small {
+    display: block;
+    color: #6c757d;
+    font-size: 0.8em;
+    line-height: 1.3;
+}
+
+.scheduler-jobs__col-handle,
+.scheduler-jobs__col-icon {
+    width: 1%;
+    padding-right: 0 !important;
+}
+
+.scheduler-jobs__col-actions {
+    width: 1%;
+    white-space: nowrap;
+    text-align: right;
+}
+
+.scheduler-jobs__empty {
+    text-align: center;
+    color: #6c757d;
+}
+
+/* Drag handle: six dots */
+.scheduler-jobs__handle {
+    display: inline-block;
+    width: 10px;
+    height: 16px;
+    cursor: grab;
+    opacity: 0.45;
+    background-image: radial-gradient(circle, currentColor 1.4px, transparent 1.6px);
+    background-size: 5px 5px;
+    background-position: 0 0;
+}
+
+.scheduler-jobs__handle:hover {
+    opacity: 0.8;
+}
+
+.scheduler-jobs__handle.is-disabled {
+    cursor: not-allowed;
+    opacity: 0.15;
+}
+
+.scheduler-jobs__row.is-dragging {
+    opacity: 0.4;
+}
+
+/* Task icon */
+.scheduler-jobs__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    color: #43536d;
+    background: rgba(67, 83, 109, 0.08);
+    font-size: 16px;
+}
+
+.scheduler-jobs__icon img,
+.scheduler-jobs__icon-svg {
+    width: 18px;
+    height: 18px;
+}
+
+/* Task column */
+.scheduler-jobs__description {
+    white-space: pre-line;
+}
+
+.scheduler-jobs__title {
+    font-weight: 600;
+}
+
+.scheduler-jobs__row.is-disabled .scheduler-jobs__title {
+    text-decoration: line-through;
+    color: #888;
+    font-weight: normal;
+}
+
+.scheduler-jobs__row.is-disabled .scheduler-jobs__icon {
+    opacity: 0.4;
+}
+
+.scheduler-jobs__badge {
+    margin-left: 6px;
+    padding: 1px 6px;
+    border-radius: 8px;
+    background: #e9ecef;
+    color: #6c757d;
+    font-size: 0.75em;
+}
+
+/* Status */
+.scheduler-jobs__status {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 0.85em;
+    white-space: nowrap;
+}
+
+.scheduler-jobs__status.is-success {
+    background: #d1e7dd;
+    color: #0f5132;
+}
+
+.scheduler-jobs__status.is-error {
+    background: #f8d7da;
+    color: #842029;
+    cursor: help;
+}
+
+.scheduler-jobs__status.is-running {
+    background: #fff3cd;
+    color: #664d03;
+}
+
+/* Highlight of the job "Run all" is currently executing */
+.scheduler-jobs__row.is-active > td {
+    background-color: #fff3cd !important;
+    transition: background-color 0.2s ease;
+}
+
+.scheduler-jobs__row.is-active > td:first-child {
+    box-shadow: inset 3px 0 0 #ffc107;
+}
+
+/* Row actions */
+.scheduler-jobs__action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: #43536d;
+    font-size: 1.05em;
+    cursor: pointer;
+    text-decoration: none;
+}
+
+.scheduler-jobs__action:hover:not(:disabled) {
+    background: rgba(0, 0, 0, 0.06);
+    color: #0d6efd;
+    text-decoration: none;
+}
+
+.scheduler-jobs__action:disabled {
+    cursor: not-allowed;
+    opacity: 0.35;
+}
+
+.scheduler-jobs__run {
+    color: #0d6efd;
+}
+
+.scheduler-jobs__run.is-busy {
+    opacity: 1 !important;
+    cursor: wait !important;
+}
+
+.scheduler-jobs__run.is-success {
+    color: #198754;
+    opacity: 1 !important;
+}
+
+.scheduler-jobs__run.is-error {
+    color: #dc3545;
+    opacity: 1 !important;
+}
+
+.scheduler-jobs__delete:hover:not(:disabled) {
+    color: #dc3545;
+}

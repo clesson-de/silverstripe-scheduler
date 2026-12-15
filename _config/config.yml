@@ -13,8 +13,6 @@ Clesson\Silverstripe\Scheduler\Services\JobRunnerService:
 
 SilverStripe\Admin\LeftAndMain:
   extra_requirements_javascript:
-    - clesson-de/silverstripe-scheduler:client/dist/RunNowButton.js
-    - clesson-de/silverstripe-scheduler:client/dist/RunAllButton.js
+    - clesson-de/silverstripe-scheduler:client/dist/SchedulerJobsField.js
   extra_requirements_css:
-    - clesson-de/silverstripe-scheduler:client/dist/RunNowButton.css
-    - clesson-de/silverstripe-scheduler:client/dist/RunAllButton.css
+    - clesson-de/silverstripe-scheduler:client/dist/SchedulerJobsField.css

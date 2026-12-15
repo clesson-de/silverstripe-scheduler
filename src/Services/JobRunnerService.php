@@ -6,6 +6,7 @@ namespace Clesson\Silverstripe\Scheduler\Services;
 
 use Clesson\Silverstripe\Scheduler\Constants\JobStatus;
 use Clesson\Silverstripe\Scheduler\Models\ScheduledJob;
+use Clesson\Silverstripe\Scheduler\Models\SchedulerConfig;
 use Clesson\Silverstripe\Scheduler\Models\ScheduledJobRun;
 use SilverStripe\Control\Director;
 use SilverStripe\Core\Config\Configurable;
@@ -47,6 +48,10 @@ class JobRunnerService
      */
     public function runDueJobs(OutputInterface $output): void
     {
+        // Heartbeat for the CMS health check: the cron reached the runner,
+        // even if another runner still holds the lock.
+        SchedulerConfig::currentRecord()->markRunnerSeen();
+
         $globalLock = $this->acquireGlobalLock();
         if ($globalLock === null) {
             $output->writeln('<comment>Another scheduler runner is already active — skipping.</comment>');

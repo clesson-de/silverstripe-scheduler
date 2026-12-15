@@ -8,8 +8,11 @@ use Clesson\Silverstripe\Scheduler\Constants\JobStatus;
 use Clesson\Silverstripe\Scheduler\Forms\CronScheduleField;
 use Clesson\Silverstripe\Scheduler\Forms\GridFieldConfig_RunsInScheduledJob;
 use Clesson\Silverstripe\Scheduler\Services\GermanHolidays;
+use Clesson\Silverstripe\Scheduler\Services\JobRunnerService;
 use Cron\CronExpression;
 use SilverStripe\Core\ClassInfo;
+use SilverStripe\Core\Config\Config;
+use SilverStripe\Core\Manifest\ModuleResourceLoader;
 use SilverStripe\Core\Validation\ValidationResult;
 use SilverStripe\Dev\BuildTask;
 use SilverStripe\Forms\CheckboxField;
@@ -51,6 +54,15 @@ use SilverStripe\Security\Permission;
  */
 class ScheduledJob extends DataObject
 {
+    /** Prefix identifying a Silverstripe admin font icon in `scheduler_icon`. */
+    private const string FONT_ICON_PREFIX = 'font-icon-';
+
+    /** Upper bound of consecutive holiday dates skipped when computing the next run. */
+    private const int MAX_HOLIDAY_SKIPS = 30;
+
+    /** Seconds added to the maximum runtime before a RunningSince lock counts as stale. */
+    private const int STALE_GRACE_SECONDS = 60;
+
     /**
      * @inheritdoc
      */
@@ -301,15 +313,111 @@ class ScheduledJob extends DataObject
      */
     public function getNextRunDescription(): string
     {
+        $next = $this->getNextRunDate();
+        return $next
+            ? $next->format('Y-m-d H:i:s')
+            : _t(__CLASS__ . '.INVALID_EXPRESSION', 'invalid cron expression');
+    }
+
+    /**
+     * Returns the next moment the job is scheduled to run, skipping German
+     * public holidays when SkipOnHolidays is set. Null for an invalid
+     * expression or when no run date can be determined.
+     *
+     * @param \DateTimeInterface|null $now
+     * @return \DateTimeImmutable|null
+     */
+    public function getNextRunDate(?\DateTimeInterface $now = null): ?\DateTimeImmutable
+    {
         if (!$this->CronExpression || !CronExpression::isValidExpression($this->CronExpression)) {
-            return _t(__CLASS__ . '.INVALID_EXPRESSION', 'invalid cron expression');
+            return null;
         }
         try {
-            $next = (new CronExpression($this->CronExpression))->getNextRunDate();
-            return $next->format('Y-m-d H:i:s');
-        } catch (\Throwable $e) {
-            return _t(__CLASS__ . '.INVALID_EXPRESSION', 'invalid cron expression');
+            $cron = new CronExpression($this->CronExpression);
+            $now = $now ?? new \DateTimeImmutable();
+            for ($nth = 0; $nth < self::MAX_HOLIDAY_SKIPS; $nth++) {
+                $next = \DateTimeImmutable::createFromInterface($cron->getNextRunDate($now, $nth));
+                if (!$this->SkipOnHolidays || !GermanHolidays::isHoliday($next)) {
+                    return $next;
+                }
+            }
+        } catch (\Throwable) {
+            // invalid or unsatisfiable expression
         }
+        return null;
+    }
+
+    /**
+     * Returns whether the job is currently executing. A RunningSince lock
+     * older than the job's maximum runtime (or the runner's subprocess
+     * timeout when unlimited) plus a grace period counts as stale, so a
+     * crashed subprocess cannot block the CMS forever.
+     *
+     * @param \DateTimeInterface|null $now
+     * @return bool
+     */
+    public function isRunning(?\DateTimeInterface $now = null): bool
+    {
+        if (!$this->RunningSince) {
+            return false;
+        }
+        $maxSeconds = (int) $this->MaxRuntimeSeconds > 0
+            ? (int) $this->MaxRuntimeSeconds
+            : (int) JobRunnerService::config()->get('default_subprocess_timeout');
+        $since = new \DateTimeImmutable((string) $this->RunningSince);
+        $now = $now ?? new \DateTimeImmutable();
+        return $now->getTimestamp() - $since->getTimestamp() <= $maxSeconds + self::STALE_GRACE_SECONDS;
+    }
+
+    /**
+     * Returns the optional icon configured on the task class via
+     * `scheduler_icon`: either a Silverstripe font-icon class
+     * (`font-icon-*`) or a module resource / URL to an image. Null when
+     * nothing is configured, so the UI falls back to its default icon.
+     *
+     * @return array{type: string, value: string}|null
+     */
+    public function getTaskIcon(): ?array
+    {
+        $icon = trim((string) $this->getTaskDisplayConfig('scheduler_icon'));
+        if ($icon === '') {
+            return null;
+        }
+        if (str_starts_with($icon, self::FONT_ICON_PREFIX)) {
+            return ['type' => 'class', 'value' => $icon];
+        }
+        try {
+            $url = ModuleResourceLoader::resourceURL($icon);
+        } catch (\Throwable) {
+            return null;
+        }
+        return $url ? ['type' => 'url', 'value' => (string) $url] : null;
+    }
+
+    /**
+     * Returns the optional colour configured on the task class via
+     * `scheduler_color` (hex notation), or null.
+     *
+     * @return string|null
+     */
+    public function getTaskColor(): ?string
+    {
+        $color = trim((string) $this->getTaskDisplayConfig('scheduler_color'));
+        return preg_match('/^#[0-9a-fA-F]{3}([0-9a-fA-F]{3})?$/', $color) ? $color : null;
+    }
+
+    /**
+     * Reads a display option from the config of the job's task class.
+     *
+     * @param string $name
+     * @return mixed
+     */
+    private function getTaskDisplayConfig(string $name): mixed
+    {
+        if (!$this->TaskClass || !class_exists($this->TaskClass)) {
+            return null;
+        }
+        return Config::inst()->get($this->TaskClass, $name);
     }
 
     /**

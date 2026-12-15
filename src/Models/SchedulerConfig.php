@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace Clesson\Silverstripe\Scheduler\Models;
 
-use Clesson\Silverstripe\Scheduler\Forms\GridFieldConfig_JobsInSchedulerAdmin;
+use Clesson\Silverstripe\Scheduler\Forms\SchedulerJobsField;
 use Clesson\Silverstripe\Scheduler\Forms\GridFieldConfig_RunsInSchedulerAdmin;
-use SilverStripe\Control\Controller;
 use SilverStripe\Forms\FieldList;
 use SilverStripe\Forms\GridField\GridField;
 use SilverStripe\Forms\ListboxField;
-use SilverStripe\Forms\LiteralField;
 use SilverStripe\ORM\DataObject;
 use SilverStripe\ORM\DB;
+use SilverStripe\ORM\FieldType\DBDatetime;
 use SilverStripe\ORM\HasManyList;
 use SilverStripe\ORM\ManyManyList;
 use SilverStripe\Security\Member;
@@ -23,6 +22,7 @@ use SilverStripe\Security\Permission;
  *
  * Managed as a single record via SingleRecordAdmin.
  *
+ * @property string|null $RunnerLastSeenAt Last time SchedulerRunTask was invoked by the server cron.
  * @method HasManyList|ScheduledJob[] Jobs()
  * @method HasManyList|ScheduledJobRun[] Runs()
  * @method ManyManyList|Member[] NotifyMembers()
@@ -46,6 +46,13 @@ class SchedulerConfig extends DataObject
      * @inheritdoc
      */
     private static string $general_search_field = 'ID';
+
+    /**
+     * @inheritdoc
+     */
+    private static array $db = [
+        'RunnerLastSeenAt' => 'Datetime',
+    ];
 
     /**
      * @inheritdoc
@@ -112,15 +119,9 @@ class SchedulerConfig extends DataObject
     public function getCMSFields(): FieldList
     {
         $fields = parent::getCMSFields();
-        $fields->removeByName(['Jobs', 'Runs']);
+        $fields->removeByName(['Jobs', 'Runs', 'RunnerLastSeenAt']);
 
-        /** @var GridField $jobsField */
-        $jobsField = GridField::create(
-            'Jobs',
-            '',
-            $this->Jobs(),
-            GridFieldConfig_JobsInSchedulerAdmin::create()
-        );
+        $jobsField = SchedulerJobsField::create('Jobs', '', $this->Jobs());
 
         /** @var GridField $runsField */
         $runsField = GridField::create(
@@ -129,8 +130,6 @@ class SchedulerConfig extends DataObject
             ScheduledJobRun::get()->sort('Created DESC')->limit(200),
             GridFieldConfig_RunsInSchedulerAdmin::create()
         );
-
-        $fields->addFieldToTab('Root.Main', $this->buildRunAllBar());
 
         $notifyField = ListboxField::create(
             'NotifyMembers',
@@ -151,6 +150,18 @@ class SchedulerConfig extends DataObject
     }
 
     /**
+     * Records that the runner task has just been invoked. Used by the health
+     * check to detect a missing or broken server cron.
+     *
+     * @return void
+     */
+    public function markRunnerSeen(): void
+    {
+        $this->RunnerLastSeenAt = DBDatetime::now()->getValue();
+        $this->write();
+    }
+
+    /**
      * Returns a human-readable title.
      *
      * @return string
@@ -158,66 +169,6 @@ class SchedulerConfig extends DataObject
     public function getTitle(): string
     {
         return _t(__CLASS__ . '.TITLE', 'Scheduler');
-    }
-
-    /**
-     * Builds the "Run all" action shown above the Jobs GridField.
-     *
-     * Serialises the enabled jobs (in Sort order) into a data attribute so
-     * the JS widget can dispatch them sequentially, colour-code each segment
-     * of the progress bar, and estimate durations from the last run.
-     *
-     * @return LiteralField
-     */
-    private function buildRunAllBar(): LiteralField
-    {
-        $palette = [
-            '#0d6efd', '#20c997', '#fd7e14', '#6f42c1',
-            '#d63384', '#198754', '#ffc107', '#dc3545',
-            '#0dcaf0', '#6610f2',
-        ];
-        $fallbackMs = 10000;
-
-        $tasks = [];
-        $jobs = $this->Jobs()->filter('Enabled', 1)->sort(['Sort' => 'ASC', 'ID' => 'ASC']);
-        $index = 0;
-        /** @var ScheduledJob $job */
-        foreach ($jobs as $job) {
-            $estimated = (int) $job->LastDurationMs;
-            if ($estimated <= 0) {
-                $estimated = $fallbackMs;
-            }
-            $tasks[] = [
-                'id'          => (int) $job->ID,
-                'name'        => (string) $job->getTitle(),
-                'color'       => $palette[$index % count($palette)],
-                'estimatedMs' => $estimated,
-                'dispatchUrl' => Controller::join_links('admin', 'scheduler', 'dispatch-job', (string) $job->ID),
-                'statusUrl'   => Controller::join_links('admin', 'scheduler', 'job-status', (string) $job->ID),
-            ];
-            $index++;
-        }
-
-        $json = htmlspecialchars(json_encode($tasks, JSON_UNESCAPED_UNICODE), ENT_QUOTES, 'UTF-8');
-        $btnLabel = _t(__CLASS__ . '.RUN_ALL', 'Run all tasks');
-        $notifyUrl = Controller::join_links('admin', 'scheduler', 'notify-failed');
-
-        $html = '<div class="scheduler-run-all" data-scheduler-run-all data-tasks="' . $json . '"'
-            . ' data-notify-url="' . htmlspecialchars($notifyUrl, ENT_QUOTES, 'UTF-8') . '">'
-            . '<button type="button" class="btn btn-primary scheduler-run-all__trigger">'
-            . htmlspecialchars($btnLabel, ENT_QUOTES, 'UTF-8')
-            . '</button>'
-            . '<div class="scheduler-run-all__progress" hidden>'
-            . '<div class="scheduler-run-all__row">'
-            . '<div class="scheduler-run-all__bar">'
-            . '<div class="scheduler-run-all__segments" data-segments></div>'
-            . '</div>'
-            . '</div>'
-            . '</div>'
-            . '<div class="scheduler-run-all__status" data-status></div>'
-            . '</div>';
-
-        return LiteralField::create('SchedulerRunAllBar', $html);
     }
 
     /**

@@ -14,14 +14,20 @@ dadurch keine nachfolgenden Jobs.
 - PHP 8.5 oder neuer (`^8.5`).
 - SilverStripe CMS **6.x** (`silverstripe/framework ^6.0` und
   `silverstripe/admin ^3.0`).
+- `clesson-de/silverstripe-gridfield-pro ^2` (Verlauf) und
+  `clesson-de/silverstripe-hints ^1` (Hinweise der Funktionsprüfung).
 
 ---
 
 ## Features
 
-- **Job toolbar** with a compact search on the left and the add button on the
-  right. Searches task class names and descriptions; Enter submits the search,
-  X clears and submits it. Existing list restrictions and sorting remain active.
+- **Live-Job-Liste** (`SchedulerJobsField`) — eigene, skriptgesteuerte
+  Tabelle statt GridField: Icon pro Task, Taskname mit Beschreibung darunter,
+  Zeitplan im Klartext („täglich um 02:00 Uhr“, „Mo–Fr um 06:30 Uhr“) mit
+  nächstem Lauf, letzter Lauf mit Dauer und Status (Fehlermeldung als
+  Tooltip). Deaktivierte Jobs erscheinen durchgestrichen. Der Zustand wird
+  alle 10 Sekunden (während eines Laufs alle 1,5 Sekunden) vom Server
+  nachgeladen, ohne Seiten-Reload.
 - **History toolbar** with a left-aligned search over task class names, job
   descriptions, output and error output. Uses the same Enter/X controls and
   retains the existing history limit and sorting. A status dropdown combines
@@ -35,14 +41,23 @@ dadurch keine nachfolgenden Jobs.
 - **Feiertagsoption**: pro Job kann „an deutschen Feiertagen überspringen"
   aktiviert werden (`GermanHolidays`-Service, Gauß-Osterformel — keine
   externen Dependencies).
-- **Sortierbare Job-Liste** per Drag & Drop
-  (`GridFieldOrderableRows` auf `Sort`).
-- **„Jetzt ausführen"-Button** pro Zeile — startet den Job asynchron und
-  aktualisiert den Zeilenstatus per JS-Polling ohne Seiten-Reload.
-- **„Alle Tasks nacheinander ausführen"-Bar** über dem Grid — segmentierte
-  Progressbar (Farbe pro Task, Breite proportional zur letzten Laufzeit),
-  hebt die laufende Zeile hervor und aktualisiert nach jedem Task die
-  Spalten „Letzter Lauf" / „Letzter Status".
+- **Sortieren per Drag & Drop, Bearbeiten, Löschen, Hinzufügen** direkt in
+  der Liste. Solange ein Job läuft, sind Sortieren, Löschen und Hinzufügen
+  gesperrt — im Browser und serverseitig (HTTP 409).
+- **„Jetzt ausführen“ (▶) pro Zeile** und **„Alle Tasks nacheinander
+  ausführen“** mit segmentierter Progressbar (Farbe pro Task, Breite
+  proportional zur letzten Laufzeit). Die laufende Zeile wird hervorgehoben,
+  das Icon zeigt ⏳ und danach ✓ bzw. ✗. Bei Fehlern werden die unter
+  „Einstellungen“ hinterlegten Mitglieder per E-Mail benachrichtigt.
+- **Funktionsprüfung im CMS** — über der Job-Liste erscheinen Hinweise
+  (`HintField` aus `clesson-de/silverstripe-hints`, rot für Fehler, gelb für
+  Warnungen), wenn
+  `cli_user_email` für Runner oder Executor fehlt bzw. zu keinem Mitglied
+  passt, oder wenn der Runner länger als 7 Minuten nicht mehr vom Server-Cron
+  aufgerufen wurde (bzw. noch nie). Der Runner speichert dazu bei jedem
+  Aufruf ein Lebenszeichen (`SchedulerConfig.RunnerLastSeenAt`).
+- **Darstellung pro Task konfigurierbar** (Icon, Farbe) per YAML auf der
+  Task-Klasse, mit eigenem Default-Icon.
 - **Subprozess-Isolation**: jeder Job läuft in einem eigenen
   `sake`-Aufruf; Fatal-Errors oder Segfaults betreffen nur den Job selbst.
 - **Timeout pro Job** (`MaxRuntimeSeconds`).
@@ -84,7 +99,29 @@ Clesson\Silverstripe\Scheduler\Tasks\ScheduledJobExecuteTask:
 Clesson\Silverstripe\Scheduler\Services\JobRunnerService:
   default_subprocess_timeout: 900
   sake_binary: ''            # leer = auto-detect $BASE_PATH/vendor/bin/sake
+
+Clesson\Silverstripe\Scheduler\Services\SchedulerHealthCheck:
+  runner_max_age_minutes: 7  # ab dann gilt der Server-Cron als ausgefallen
+
+Clesson\Silverstripe\Scheduler\Forms\SchedulerJobsField:
+  refresh_seconds: 10        # Aktualisierung der Job-Liste im Ruhezustand
+  running_poll_ms: 1500      # Aktualisierung, solange ein Job läuft
 ```
+
+### Darstellung pro Task
+
+Optional lässt sich auf jeder `BuildTask`-Klasse — auch aus fremden Modulen —
+festlegen, wie sie in der Job-Liste erscheint:
+
+```yaml
+SilverStripe\Dev\Tasks\CleanupTestDatabasesTask:
+  scheduler_icon: 'font-icon-trash'                   # Silverstripe-Admin-Icon …
+  # scheduler_icon: 'vendor/module:client/icons/task.svg'  # … oder Bild/Modul-Ressource
+  scheduler_color: '#20c997'                          # Icon- und Fortschrittsfarbe
+```
+
+Ohne `scheduler_icon` erscheint ein Default-Icon (Terminal mit `>_`), ohne
+`scheduler_color` eine Farbe aus `SchedulerJobsField.palette`.
 
 Die `cli_user_email` gehört einem CMS-User mit den Rechten, die die
 angesprochenen BuildTasks brauchen. Der Runner setzt diesen User als
@@ -106,8 +143,17 @@ müssen.
    - **An Feiertagen überspringen** (optional).
    - **Max. Laufzeit** (`0` = unbegrenzt).
    - **Aktiviert**: Toggle.
-   - **Reihenfolge**: per Drag & Drop im Grid.
+   - **Reihenfolge**: per Drag & Drop in der Liste.
 3. Der Master-Runner erledigt den Rest. Ergebnisse landen im Tab **Verlauf**.
+
+Der Master-Runner muss alle 5 Minuten vom Server-Cron aufgerufen werden:
+
+```
+*/5 * * * * /pfad/zum/projekt/vendor/bin/sake tasks:scheduler-run
+```
+
+Fehlt der Cron oder ist er ausgefallen, weist die Job-Liste nach 7 Minuten
+darauf hin (`SchedulerHealthCheck.runner_max_age_minutes`).
 
 ---
 
@@ -158,24 +204,27 @@ silverstripe-scheduler/
 ├── _config.php
 ├── client/dist/                 # ausgelieferte Assets (composer vendor-expose)
 │   ├── CronScheduleField.js/.css
-│   ├── RunNowButton.js/.css     # AJAX „Jetzt ausführen"-Button
-│   └── RunAllButton.js/.css     # „Alle Tasks nacheinander"-Bar
+│   └── SchedulerJobsField.js/.css  # Live-Job-Liste
 ├── lang/                        # de.yml, en.yml
+├── templates/                   # SchedulerJobsField.ss (Mount-Point)
 └── src/
     ├── Admins/SchedulerAdmin.php
     ├── Constants/JobStatus.php
     ├── Forms/
     │   ├── CronScheduleField.php
-    │   ├── GridFieldConfig_JobsInSchedulerAdmin.php
+    │   ├── SchedulerJobsField.php        # Live-Job-Liste + JSON-Endpoints
     │   ├── GridFieldConfig_RunsInSchedulerAdmin.php
     │   ├── GridFieldConfig_RunsInScheduledJob.php
-    │   └── GridField/GridFieldAction_RunNow.php
+    │   └── GridField/GridFieldFilter_RunStatus.php
     ├── Models/
     │   ├── SchedulerConfig.php   # SingleRecord
     │   ├── ScheduledJob.php
     │   └── ScheduledJobRun.php
     ├── Services/
     │   ├── JobRunnerService.php
+    │   ├── CronDescriber.php             # Cron-Ausdruck → Klartext
+    │   ├── FailureNotificationService.php
+    │   ├── SchedulerHealthCheck.php      # CLI-User + Runner-Lebenszeichen
     │   └── GermanHolidays.php
     └── Tasks/
         ├── SchedulerRunTask.php          # command: tasks:scheduler-run
@@ -246,28 +295,30 @@ nichts weiter zu tun — der Executor propagiert seine E-Mail per
 - Nach Änderungen an Assets: `composer vendor-expose` und ggf.
   Browser-Cache leeren (Silverstripe hängt kein `?m=…`-Query an).
 - Assets werden über `LeftAndMain.extra_requirements_*` in `_config/config.yml`
-  geladen. Reine Modul-Assets, keine Framework-JS-Abhängigkeit (außer
-  jQuery, das im CMS ohnehin da ist).
+  geladen. Reine Modul-Assets ohne Framework-JS-Abhängigkeit.
 
-### JSON-Endpoints im `SchedulerAdmin`
+### SchedulerJobsField
 
-| Route                              | Methode | Zweck                                       |
-| ---------------------------------- | ------- | ------------------------------------------- |
-| `admin/scheduler/job-status/$ID`   | GET     | Polling-Status eines Jobs (Buttons + Bar).  |
-| `admin/scheduler/dispatch-job/$ID` | POST    | Fire-and-forget-Start eines Jobs (Bar).     |
+Erweitert `GridField` nur, um `GridFieldDetailForm` für die Routen
+`item/<ID>/edit` und `item/new` weiterzuverwenden; GridField-Markup wird
+nicht gerendert. Das Template liefert nur einen Mount-Point mit der
+Client-Konfiguration (URLs, Security-Token, Übersetzungen, Anfangszustand),
+den Rest baut `SchedulerJobsField.js` auf.
 
-Beide sind in `$allowed_actions` + `$url_handlers` registriert und laufen
-nur eingeloggt (via Admin-Auth der `SingleRecordAdmin`).
+Endpoints relativ zur Feld-URL (`admin/scheduler/EditForm/field/Jobs/…`):
 
-### GridField-Zellen-Selektoren
+| Route        | Methode | Zweck                                                  |
+| ------------ | ------- | ------------------------------------------------------ |
+| `state`      | GET     | Zustand aller Jobs (Polling).                          |
+| `run/$ID`    | POST    | Job im detached Subprozess starten.                    |
+| `sort`       | POST    | Neue Reihenfolge (`ids[]`); 409, solange ein Job läuft. |
+| `delete/$ID` | POST    | Job löschen; 409, solange ein Job läuft.               |
+| `notify`     | POST    | Fehler-Mail für `ids[]` eines Gesamtdurchlaufs.        |
 
-Live-Updates hängen an CSS-Klassen wie `.col-LastRunAt`, `.col-LastStatus`.
-Diese werden vom `GridFieldDataColumns` automatisch aus dem Feldnamen
-generiert — Vorsicht beim Umbenennen von DB-Feldern; ohne Anpassung im JS
-laufen die Live-Updates ins Leere.
-
-Zeilen werden per `tr[data-id="<ID>"]` gefunden (SS6-Default), mit
-Fallback auf einen Edit-Link, dessen `href` `/item/<ID>/` enthält.
+POST-Requests brauchen das Security-Token. Ein `RunningSince`-Lock gilt als
+veraltet, wenn er älter als `MaxRuntimeSeconds` (bzw.
+`JobRunnerService.default_subprocess_timeout`) plus 60 Sekunden ist — ein
+abgestürzter Subprozess sperrt die Liste also nicht dauerhaft.
 
 ### CronScheduleField
 
