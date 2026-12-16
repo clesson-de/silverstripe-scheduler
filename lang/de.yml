@@ -99,7 +99,7 @@ de:
     SUN: 'So'
   Clesson\Silverstripe\Scheduler\Services\FailureNotificationService:
     FAILURE_SUBJECT: '[{site}] Scheduler: „{title}“ fehlgeschlagen'
-    FAILURE_INTRO: 'Der geplante Task ist fehlgeschlagen. Über weitere Fehlschläge wirst du erst wieder benachrichtigt, nachdem er einmal erfolgreich gelaufen ist.'
+    FAILURE_INTRO: 'Der geplante Task ist fehlgeschlagen. Über weitere Fehlschläge werden Sie erst wieder benachrichtigt, nachdem er einmal erfolgreich gelaufen ist.'
     DISABLED_SUBJECT: '[{site}] Scheduler: „{title}“ automatisch deaktiviert'
     DISABLED_INTRO: 'Der geplante Task ist {count}-mal in Folge fehlgeschlagen und wurde deaktiviert. Er läuft erst wieder, wenn er im Scheduler-Admin aktiviert wird.'
     OUTRO: 'Details siehe Scheduler → Verlauf.'
@@ -111,7 +111,7 @@ de:
     CLI_USER_UNKNOWN_TITLE: 'CLI-Benutzer existiert nicht'
     CLI_USER_UNKNOWN: '„{class}.cli_user_email“ ist auf „{email}“ gesetzt, aber es gibt kein Mitglied mit dieser E-Mail-Adresse.'
     RUNNER_NEVER_SEEN_TITLE: 'Scheduler-Runner wurde noch nie aufgerufen'
-    RUNNER_NEVER_SEEN: 'Bisher läuft kein Job automatisch. Richte einen Server-Cron ein, der den Runner alle 5 Minuten aufruft:'
+    RUNNER_NEVER_SEEN: 'Bisher läuft kein Job automatisch. Richten Sie einen Server-Cron ein, der den Runner alle 5 Minuten aufruft:'
     RUNNER_STALE_TITLE: 'Scheduler-Runner wird nicht mehr aufgerufen'
     RUNNER_STALE: 'Der Runner wurde zuletzt vor {minutes} Minuten aufgerufen ({date}). Jobs werden deshalb nicht mehr automatisch ausgeführt. Bitte den Server-Cron prüfen:'
     JOBS_AUTO_DISABLED_TITLE: '{count} Job(s) automatisch deaktiviert'
