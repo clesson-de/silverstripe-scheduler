@@ -2,7 +2,7 @@
     "name": "clesson-de/silverstripe-scheduler",
     "description": "Zentralisierter Scheduler für Silverstripe 6 — verwaltet mehrere BuildTasks in einem einzigen Cron-Job.",
     "type": "silverstripe-vendormodule",
-    "license": "MIT",
+    "license": "BSD-3-Clause",
     "authors": [
         {
             "name": "Kai Feldmaier",

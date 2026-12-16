@@ -388,4 +388,4 @@ placeholders.
 
 ## License
 
-This module is released under the MIT License; see [LICENSE](LICENSE).
+This module is released under the BSD 3-Clause License; see [LICENSE](LICENSE).
