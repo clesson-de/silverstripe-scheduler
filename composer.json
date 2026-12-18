@@ -28,17 +28,27 @@
         "ext-json": "*",
         "silverstripe/framework": "^6.0",
         "silverstripe/admin": "^3.0",
+        "silverstripe/siteconfig": "^6.0",
         "clesson-de/silverstripe-gridfield-pro": "^2",
         "clesson-de/silverstripe-hints": "^1",
         "dragonmantank/cron-expression": "^3.3",
-        "symfony/process": "^7.0"
+        "symfony/process": "^7.0",
+        "psr/log": "^3",
+        "symfony/console": "^7"
     },
     "require-dev": {
-        "clesson-de/silverstripe-codeguard": "^0.0.3"
+        "clesson-de/silverstripe-codeguard": "^0.0.3",
+        "phpunit/phpunit": "^11",
+        "silverstripe/sqlite3": "^4"
     },
     "autoload": {
         "psr-4": {
             "Clesson\\Silverstripe\\Scheduler\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Clesson\\Silverstripe\\Scheduler\\Tests\\": "tests/"
         }
     },
     "extra": {
@@ -49,7 +59,8 @@
     "config": {
         "allow-plugins": {
             "composer/installers": true,
-            "silverstripe/vendor-plugin": true
+            "silverstripe/vendor-plugin": true,
+            "silverstripe/recipe-plugin": true
         }
     }
 }

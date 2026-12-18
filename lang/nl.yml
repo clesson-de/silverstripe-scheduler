@@ -1,7 +1,11 @@
 nl:
+  Clesson\Silverstripe\Scheduler\Admins\SchedulerAdmin:
+    MENUTITLE: 'Scheduler'
   Clesson\Silverstripe\Scheduler\Forms\GridField\GridFieldFilter_RunStatus:
     ALL_STATUSES: 'Alle statussen'
   Clesson\Silverstripe\Scheduler\Models\SchedulerConfig:
+    SINGULARNAME: 'Scheduler'
+    PLURALNAME: 'Schedulers'
     TITLE: 'Scheduler'
     JOBS: 'Jobs'
     RUNS: 'Geschiedenis'
@@ -9,6 +13,8 @@ nl:
     NOTIFY_MEMBERS: 'Melding bij fout'
     NOTIFY_MEMBERS_DESC: 'Leden die een e-mail krijgen bij de eerste fout van een taak in een reeks en wanneer een taak automatisch wordt uitgeschakeld.'
   Clesson\Silverstripe\Scheduler\Models\ScheduledJob:
+    SINGULARNAME: 'Geplande job'
+    PLURALNAME: 'Geplande jobs'
     DESCRIPTION: 'Omschrijving'
     DESCRIPTION_DESC: 'Optionele notitie bij deze job.'
     NEW_JOB: 'Nieuwe geplande job'
@@ -36,6 +42,8 @@ nl:
     ERROR_INVALID_CRON: 'De cron-expressie is ongeldig.'
     ERROR_INVALID_TASK_CLASS: 'De gekozen taakklasse is geen geldige BuildTask.'
   Clesson\Silverstripe\Scheduler\Models\ScheduledJobRun:
+    SINGULARNAME: 'Jobuitvoering'
+    PLURALNAME: 'Jobuitvoeringen'
     STATUS: 'Status'
     STARTED_AT: 'Gestart'
     FINISHED_AT: 'Beëindigd'
@@ -52,6 +60,7 @@ nl:
     TIMEOUT: 'Time-out'
     SKIPPED: 'Overgeslagen'
   Clesson\Silverstripe\Scheduler\Forms\SchedulerJobsField:
+    JAVASCRIPT_REQUIRED: 'Voor het beheren van geplande jobs is JavaScript vereist.'
     RUN_ALL: 'Alle taken na elkaar uitvoeren'
     RUN_NOW: 'Job nu uitvoeren'
     EDIT: 'Bewerken'

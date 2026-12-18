@@ -1,7 +1,11 @@
 en:
+  Clesson\Silverstripe\Scheduler\Admins\SchedulerAdmin:
+    MENUTITLE: 'Scheduler'
   Clesson\Silverstripe\Scheduler\Forms\GridField\GridFieldFilter_RunStatus:
     ALL_STATUSES: 'All statuses'
   Clesson\Silverstripe\Scheduler\Models\SchedulerConfig:
+    SINGULARNAME: 'Scheduler'
+    PLURALNAME: 'Scheduler'
     TITLE: 'Scheduler'
     JOBS: 'Jobs'
     RUNS: 'History'
@@ -9,6 +13,8 @@ en:
     NOTIFY_MEMBERS: 'Notify on failure'
     NOTIFY_MEMBERS_DESC: 'Members to email on the first failure of a task in a series and when a task is disabled automatically.'
   Clesson\Silverstripe\Scheduler\Models\ScheduledJob:
+    SINGULARNAME: 'Scheduled job'
+    PLURALNAME: 'Scheduled jobs'
     DESCRIPTION: 'Description'
     DESCRIPTION_DESC: 'Optional note about this job.'
     NEW_JOB: 'New scheduled job'
@@ -36,6 +42,8 @@ en:
     ERROR_INVALID_CRON: 'The cron expression is not valid.'
     ERROR_INVALID_TASK_CLASS: 'The selected task class is not a valid BuildTask.'
   Clesson\Silverstripe\Scheduler\Models\ScheduledJobRun:
+    SINGULARNAME: 'Job run'
+    PLURALNAME: 'Job runs'
     STATUS: 'Status'
     STARTED_AT: 'Started'
     FINISHED_AT: 'Finished'
@@ -52,6 +60,7 @@ en:
     TIMEOUT: 'Timeout'
     SKIPPED: 'Skipped'
   Clesson\Silverstripe\Scheduler\Forms\SchedulerJobsField:
+    JAVASCRIPT_REQUIRED: 'JavaScript is required to manage scheduled jobs.'
     RUN_ALL: 'Run all tasks in sequence'
     RUN_NOW: 'Run job now'
     EDIT: 'Edit'

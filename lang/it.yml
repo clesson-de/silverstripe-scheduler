@@ -1,7 +1,11 @@
 it:
+  Clesson\Silverstripe\Scheduler\Admins\SchedulerAdmin:
+    MENUTITLE: 'Scheduler'
   Clesson\Silverstripe\Scheduler\Forms\GridField\GridFieldFilter_RunStatus:
     ALL_STATUSES: 'Tutti gli stati'
   Clesson\Silverstripe\Scheduler\Models\SchedulerConfig:
+    SINGULARNAME: 'Scheduler'
+    PLURALNAME: 'Scheduler'
     TITLE: 'Scheduler'
     JOBS: 'Job'
     RUNS: 'Cronologia'
@@ -9,6 +13,8 @@ it:
     NOTIFY_MEMBERS: 'Notifica in caso di errore'
     NOTIFY_MEMBERS_DESC: 'Membri da avvisare via e-mail al primo errore di un’attività in una serie e quando un’attività viene disattivata automaticamente.'
   Clesson\Silverstripe\Scheduler\Models\ScheduledJob:
+    SINGULARNAME: 'Job pianificato'
+    PLURALNAME: 'Job pianificati'
     DESCRIPTION: 'Descrizione'
     DESCRIPTION_DESC: 'Nota facoltativa su questo job.'
     NEW_JOB: 'Nuovo job pianificato'
@@ -36,6 +42,8 @@ it:
     ERROR_INVALID_CRON: 'L’espressione cron non è valida.'
     ERROR_INVALID_TASK_CLASS: 'La classe di attività selezionata non è una BuildTask valida.'
   Clesson\Silverstripe\Scheduler\Models\ScheduledJobRun:
+    SINGULARNAME: 'Esecuzione del job'
+    PLURALNAME: 'Esecuzioni dei job'
     STATUS: 'Stato'
     STARTED_AT: 'Avvio'
     FINISHED_AT: 'Fine'
@@ -52,6 +60,7 @@ it:
     TIMEOUT: 'Tempo scaduto'
     SKIPPED: 'Saltato'
   Clesson\Silverstripe\Scheduler\Forms\SchedulerJobsField:
+    JAVASCRIPT_REQUIRED: 'Per gestire i job pianificati è necessario JavaScript.'
     RUN_ALL: 'Esegui tutte le attività in sequenza'
     RUN_NOW: 'Esegui ora'
     EDIT: 'Modifica'

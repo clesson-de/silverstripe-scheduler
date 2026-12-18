@@ -1,7 +1,11 @@
 fr:
+  Clesson\Silverstripe\Scheduler\Admins\SchedulerAdmin:
+    MENUTITLE: 'Scheduler'
   Clesson\Silverstripe\Scheduler\Forms\GridField\GridFieldFilter_RunStatus:
     ALL_STATUSES: 'Tous les statuts'
   Clesson\Silverstripe\Scheduler\Models\SchedulerConfig:
+    SINGULARNAME: 'Scheduler'
+    PLURALNAME: 'Schedulers'
     TITLE: 'Scheduler'
     JOBS: 'Tâches'
     RUNS: 'Historique'
@@ -9,6 +13,8 @@ fr:
     NOTIFY_MEMBERS: 'Notification en cas d’échec'
     NOTIFY_MEMBERS_DESC: 'Membres à prévenir par e-mail lors du premier échec d’une tâche dans une série et lorsqu’une tâche est désactivée automatiquement.'
   Clesson\Silverstripe\Scheduler\Models\ScheduledJob:
+    SINGULARNAME: 'Tâche planifiée'
+    PLURALNAME: 'Tâches planifiées'
     DESCRIPTION: 'Description'
     DESCRIPTION_DESC: 'Remarque facultative sur cette tâche.'
     NEW_JOB: 'Nouvelle tâche planifiée'
@@ -36,6 +42,8 @@ fr:
     ERROR_INVALID_CRON: 'L’expression cron n’est pas valide.'
     ERROR_INVALID_TASK_CLASS: 'La classe de tâche sélectionnée n’est pas une BuildTask valide.'
   Clesson\Silverstripe\Scheduler\Models\ScheduledJobRun:
+    SINGULARNAME: 'Exécution de tâche'
+    PLURALNAME: 'Exécutions de tâches'
     STATUS: 'Statut'
     STARTED_AT: 'Début'
     FINISHED_AT: 'Fin'
@@ -52,6 +60,7 @@ fr:
     TIMEOUT: 'Délai dépassé'
     SKIPPED: 'Ignorée'
   Clesson\Silverstripe\Scheduler\Forms\SchedulerJobsField:
+    JAVASCRIPT_REQUIRED: 'JavaScript est nécessaire pour gérer les tâches planifiées.'
     RUN_ALL: 'Exécuter toutes les tâches l’une après l’autre'
     RUN_NOW: 'Exécuter maintenant'
     EDIT: 'Modifier'

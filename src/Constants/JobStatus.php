@@ -12,11 +12,17 @@ namespace Clesson\Silverstripe\Scheduler\Constants;
  */
 class JobStatus
 {
+    /** The run is created but has not started yet. */
     public const PENDING = 'pending';
+    /** The job is being executed right now. */
     public const RUNNING = 'running';
+    /** The job finished with exit code 0. */
     public const SUCCESS = 'success';
+    /** The job finished with an error or could not be started. */
     public const FAILURE = 'failure';
+    /** The job exceeded its maximum runtime and was stopped. */
     public const TIMEOUT = 'timeout';
+    /** The run was left out although the job was due. */
     public const SKIPPED = 'skipped';
 
     /**

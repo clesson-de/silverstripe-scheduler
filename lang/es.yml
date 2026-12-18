@@ -1,7 +1,11 @@
 es:
+  Clesson\Silverstripe\Scheduler\Admins\SchedulerAdmin:
+    MENUTITLE: 'Scheduler'
   Clesson\Silverstripe\Scheduler\Forms\GridField\GridFieldFilter_RunStatus:
     ALL_STATUSES: 'Todos los estados'
   Clesson\Silverstripe\Scheduler\Models\SchedulerConfig:
+    SINGULARNAME: 'Scheduler'
+    PLURALNAME: 'Schedulers'
     TITLE: 'Scheduler'
     JOBS: 'Trabajos'
     RUNS: 'Historial'
@@ -9,6 +13,8 @@ es:
     NOTIFY_MEMBERS: 'Avisar en caso de error'
     NOTIFY_MEMBERS_DESC: 'Miembros a los que se envía un correo en el primer fallo de una tarea en una serie y cuando una tarea se desactiva automáticamente.'
   Clesson\Silverstripe\Scheduler\Models\ScheduledJob:
+    SINGULARNAME: 'Trabajo programado'
+    PLURALNAME: 'Trabajos programados'
     DESCRIPTION: 'Descripción'
     DESCRIPTION_DESC: 'Nota opcional sobre este trabajo.'
     NEW_JOB: 'Nuevo trabajo programado'
@@ -36,6 +42,8 @@ es:
     ERROR_INVALID_CRON: 'La expresión cron no es válida.'
     ERROR_INVALID_TASK_CLASS: 'La clase de tarea seleccionada no es una BuildTask válida.'
   Clesson\Silverstripe\Scheduler\Models\ScheduledJobRun:
+    SINGULARNAME: 'Ejecución del trabajo'
+    PLURALNAME: 'Ejecuciones de trabajos'
     STATUS: 'Estado'
     STARTED_AT: 'Inicio'
     FINISHED_AT: 'Fin'
@@ -52,6 +60,7 @@ es:
     TIMEOUT: 'Tiempo agotado'
     SKIPPED: 'Omitido'
   Clesson\Silverstripe\Scheduler\Forms\SchedulerJobsField:
+    JAVASCRIPT_REQUIRED: 'Se necesita JavaScript para gestionar los trabajos programados.'
     RUN_ALL: 'Ejecutar todas las tareas una tras otra'
     RUN_NOW: 'Ejecutar ahora'
     EDIT: 'Editar'

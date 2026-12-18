@@ -10,7 +10,6 @@ use Clesson\Silverstripe\Scheduler\Models\SchedulerConfig;
 use Clesson\Silverstripe\Scheduler\Models\ScheduledJobRun;
 use SilverStripe\Control\Director;
 use SilverStripe\Core\Config\Configurable;
-use SilverStripe\Core\Environment;
 use SilverStripe\Core\Injector\Injectable;
 use SilverStripe\ORM\FieldType\DBDatetime;
 use Symfony\Component\Console\Output\OutputInterface;
@@ -318,7 +317,7 @@ class JobRunnerService
      *
      * @return resource|null
      */
-    private function acquireGlobalLock()
+    private function acquireGlobalLock(): mixed
     {
         $tempDir = sys_get_temp_dir();
         $lockFile = $tempDir . '/silverstripe-scheduler-' . md5(Director::baseFolder()) . '.lock';

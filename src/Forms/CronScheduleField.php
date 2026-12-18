@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Clesson\Silverstripe\Scheduler\Forms;
 
 use SilverStripe\Forms\TextField;
+use SilverStripe\ORM\FieldType\DBHTMLText;
 use SilverStripe\View\Requirements;
 
 /**
@@ -23,7 +24,7 @@ class CronScheduleField extends TextField
     /**
      * @inheritdoc
      */
-    public function Field($properties = [])
+    public function Field($properties = []): DBHTMLText
     {
         Requirements::css('clesson-de/silverstripe-scheduler:client/dist/CronScheduleField.css');
         Requirements::javascript('clesson-de/silverstripe-scheduler:client/dist/CronScheduleField.js');
