@@ -127,7 +127,8 @@ class SchedulerConfig extends DataObject
         $runsField = GridField::create(
             'Runs',
             '',
-            ScheduledJobRun::get()->sort('Created DESC')->limit(200),
+            // The ID keeps runs of the same second in a fixed order across pages.
+            ScheduledJobRun::get()->sort(['Created' => 'DESC', 'ID' => 'DESC'])->limit(200),
             GridFieldConfig_RunsInSchedulerAdmin::create()
         );
 

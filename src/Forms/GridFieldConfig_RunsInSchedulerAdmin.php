@@ -15,6 +15,7 @@ use SilverStripe\Forms\GridField\GridFieldDataColumns;
 use SilverStripe\Forms\GridField\GridFieldDeleteAction;
 use SilverStripe\Forms\GridField\GridFieldDetailForm;
 use SilverStripe\Forms\GridField\GridFieldLazyLoader;
+use SilverStripe\Forms\GridField\GridFieldPaginator;
 use SilverStripe\Forms\GridField\GridFieldSortableHeader;
 use SilverStripe\Forms\GridField\GridFieldViewButton;
 use SilverStripe\ORM\FieldType\DBField;
@@ -27,6 +28,9 @@ use SilverStripe\ORM\FieldType\DBField;
  */
 class GridFieldConfig_RunsInSchedulerAdmin extends GridFieldConfig
 {
+    /** Runs per page unless the caller asks for another number. */
+    private const int ITEMS_PER_PAGE = 20;
+
     /**
      * @param int|null $itemsPerPage
      * @param bool|null $showPagination
@@ -77,6 +81,8 @@ class GridFieldConfig_RunsInSchedulerAdmin extends GridFieldConfig
             ],
         ]);
 
+        // Added after search, filter and sorting, so it pages through their result.
+        $this->addComponent(GridFieldPaginator::create($itemsPerPage ?? self::ITEMS_PER_PAGE));
         $this->addComponent(GridFieldDetailForm::create(null, $showPagination, $showAdd));
         $this->extend('updateConfig');
     }

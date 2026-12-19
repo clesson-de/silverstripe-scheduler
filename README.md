@@ -36,6 +36,7 @@ it.
   timed-out runs.
 - **Lazy-loaded history**: the runs are fetched when the history tab is
   opened, so the scheduler and job forms open quickly even with many runs.
+  The history in the scheduler shows 20 runs per page.
 - **CMS administration** via `SingleRecordAdmin`, not `ModelAdmin`.
 - **User-friendly cron editor** (`CronScheduleField`) with presets (every X
   minutes / hourly / daily / weekly / monthly), weekday chips and a live
