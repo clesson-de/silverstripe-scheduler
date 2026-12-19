@@ -47,6 +47,9 @@ class JobRunnerService
      */
     private static string $php_binary = '';
 
+    /** Where programs are looked for in addition to the PATH, which is often incomplete below a web server. */
+    public const string FALLBACK_PATH = '/usr/local/bin:/usr/bin:/bin';
+
     /**
      * Executes all jobs that are due at the current moment.
      *
@@ -238,12 +241,15 @@ class JobRunnerService
 
         $logFile = DetachedRunMonitor::create()->getLogFile((int) $job->ID, (int) $run->ID);
 
-        // nohup + trailing "&" fully detaches the child so the PHP-FPM worker
-        // can return immediately. Output is redirected to a log file to keep
+        // Ignoring HUP + trailing "&" fully detaches the child so the PHP-FPM worker
+        // can return immediately. Only shell built-ins are used, because hosting
+        // environments may lack programs like nohup. Output is redirected to a log file to keep
         // stdout/stderr from being tied to the parent process. The exit code at
         // its end tells DetachedRunMonitor that the process is gone.
         $command = sprintf(
-            '(nohup %s tasks:scheduled-job-execute --jobID=%d --runID=%d; echo; echo "%s $?") > %s 2>&1 &',
+            '(trap "" HUP; PATH="${PATH:+$PATH:}%s"; export PATH; '
+                . '%s tasks:scheduled-job-execute --jobID=%d --runID=%d; code=$?; echo; echo "%s $code") > %s 2>&1 &',
+            self::FALLBACK_PATH,
             $this->getSakeCommand(),
             (int) $job->ID,
             (int) $run->ID,

@@ -155,6 +155,26 @@ class SchedulerJobsFieldTest extends FunctionalTest
         self::assertSame(JobStatus::FAILURE, ScheduledJobRun::get()->byID($run->ID)->Status);
     }
 
+    /** Some web servers have no usable PATH. PHP and `sake` are started nevertheless, and the real exit code arrives. */
+    public function testStartWorksWithoutPath(): void
+    {
+        $path = (string) getenv('PATH');
+        putenv('PATH=/nonexistent');
+        try {
+            $this->post(self::FIELD_URL . 'start/' . $this->jobs[0]->ID, $this->withToken([]));
+        } finally {
+            putenv('PATH=' . $path);
+        }
+        for ($i = 0; $i < 60 && $this->getJson(self::FIELD_URL . 'state')['running']; $i++) {
+            usleep(500000);
+        }
+        $run = ScheduledJobRun::get()->filter('JobID', $this->jobs[0]->ID)->first();
+        self::assertStringNotContainsString('not found\n', (string) $run->ErrorOutput);
+        self::assertStringNotContainsString('nohup', (string) $run->ErrorOutput);
+        self::assertStringNotContainsString('exit code 127', (string) $run->ErrorOutput);
+        self::assertGreaterThan(0, (int) $run->ExitCode);
+    }
+
     /** Stopping is refused when no process is found, and needs a security token. */
     public function testCancelWithoutProcessIsRefused(): void
     {

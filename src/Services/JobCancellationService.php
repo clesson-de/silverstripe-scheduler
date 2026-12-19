@@ -134,7 +134,8 @@ class JobCancellationService
     private function signalProcesses(array $processIds, string $signal): void
     {
         if ($processIds) {
-            $this->runCommand(['kill', '-' . $signal, ...array_map(strval(...), $processIds)]);
+            // "kill" is built into the shell, so it needs no program.
+            $this->runCommand('kill -' . $signal . ' ' . implode(' ', $processIds));
         }
     }
 
@@ -152,18 +153,35 @@ class JobCancellationService
             return [];
         }
         $pattern = '/^\s*(\d+)\s.*' . preg_quote($command, '/') . '(?!\d)/m';
-        preg_match_all($pattern, $this->runCommand(['ps', '-A', '-ww', '-o', 'pid=', '-o', 'args=']), $matches);
+        preg_match_all($pattern, $this->listProcesses(), $matches);
         return array_map(intval(...), $matches[1]);
     }
 
     /**
-     * @param string[] $command
+     * Returns one line per process: ID and command line. Linux offers them as files, so `ps` is only the fallback.
+     *
+     * @return string
+     */
+    private function listProcesses(): string
+    {
+        $lines = [];
+        foreach (@glob('/proc/[0-9]*/cmdline') ?: [] as $file) {
+            // The process may have ended since the directory was read.
+            $command = (string) @file_get_contents($file);
+            $lines[] = basename(dirname($file)) . ' ' . strtr($command, ["\0" => ' ', "\n" => ' ']);
+        }
+        return $lines ? implode("\n", $lines) : $this->runCommand('ps -A -ww -o pid= -o args=');
+    }
+
+    /**
+     * @param string $command
      * @return string Output, empty when the command is not available.
      */
-    private function runCommand(array $command): string
+    private function runCommand(string $command): string
     {
         try {
-            $process = new Process($command);
+            $path = 'PATH="${PATH:+$PATH:}' . JobRunnerService::FALLBACK_PATH . '"; export PATH; ';
+            $process = Process::fromShellCommandline($path . $command);
             $process->setTimeout(self::COMMAND_TIMEOUT);
             $process->run();
             return $process->getOutput();

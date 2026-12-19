@@ -10,6 +10,7 @@ use Clesson\Silverstripe\Scheduler\Models\ScheduledJobRun;
 use Clesson\Silverstripe\Scheduler\Models\SchedulerConfig;
 use Clesson\Silverstripe\Scheduler\Services\JobCancellationService;
 use Clesson\Silverstripe\Scheduler\Services\JobRunnerService;
+use ReflectionMethod;
 use SilverStripe\Dev\SapphireTest;
 use SilverStripe\Dev\Tasks\CleanupTestDatabasesTask;
 use Symfony\Component\Process\Process;
@@ -51,7 +52,7 @@ class JobCancellationServiceTest extends SapphireTest
 
         self::assertTrue(JobCancellationService::create()->cancel($this->job));
 
-        self::assertStringNotContainsString($this->signature($run), $this->processList());
+        self::assertFalse($this->hasProcess($run));
         self::assertSame(JobStatus::CANCELLED, ScheduledJobRun::get()->byID($run->ID)->Status);
         $job = ScheduledJob::get()->byID($this->job->ID);
         self::assertNull($job->RunningSince);
@@ -95,28 +96,21 @@ class JobCancellationServiceTest extends SapphireTest
      */
     private function waitForProcess(ScheduledJobRun $run): void
     {
-        for ($i = 0; $i < 50 && !str_contains($this->processList(), $this->signature($run)); $i++) {
+        for ($i = 0; $i < 50 && !$this->hasProcess($run); $i++) {
             usleep(100000);
         }
-        self::assertStringContainsString($this->signature($run), $this->processList());
+        self::assertTrue($this->hasProcess($run));
     }
 
     /**
+     * Asks the service, because `ps` is not available everywhere.
+     *
      * @param ScheduledJobRun $run
-     * @return string
+     * @return bool
      */
-    private function signature(ScheduledJobRun $run): string
+    private function hasProcess(ScheduledJobRun $run): bool
     {
-        return (string) JobRunnerService::create()->getProcessSignature((int) $this->job->ID, (int) $run->ID) . "\n";
-    }
-
-    /**
-     * @return string
-     */
-    private function processList(): string
-    {
-        $process = new Process(['ps', '-A', '-ww', '-o', 'args=']);
-        $process->run();
-        return $process->getOutput();
+        $find = new ReflectionMethod(JobCancellationService::class, 'findProcessIds');
+        return $find->invoke(JobCancellationService::create(), $this->job, $run) !== [];
     }
 }

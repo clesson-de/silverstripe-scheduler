@@ -210,7 +210,7 @@ Server cron  ──►  sake tasks:scheduler-run
 ```
 
 `JobRunnerService::dispatchJobDetached()` additionally starts a job fully
-detached via `nohup … &`. Both UI buttons use it, so the backend does not
+detached in the background. Both UI buttons use it, so the backend does not
 wait for the task to finish.
 
 ---
@@ -294,8 +294,11 @@ sprintf('%s tasks:scheduled-job-execute --jobID=%d', $sake, $id);
 Detached calls run as:
 
 ```
-(nohup <php> <sake> tasks:scheduled-job-execute --jobID=X --runID=Y; echo; echo "[scheduler-exit] $?") > /tmp/…log 2>&1 &
+(trap "" HUP; … <php> <sake> tasks:scheduled-job-execute --jobID=X --runID=Y; code=$?; echo; echo "[scheduler-exit] $code") > /tmp/…log 2>&1 &
 ```
+
+The command uses shell built-ins only, because the web server of some hosting
+providers finds no `nohup`.
 
 `Process::run()` returns immediately because the shell forks and exits. The
 last line tells `DetachedRunMonitor` that the process has ended. If the run has
@@ -347,8 +350,9 @@ Endpoints relative to the field URL (`admin/scheduler/EditForm/field/Jobs/…`):
 The action must not be called `run`: Silverstripe's `RequestHandler` refuses
 that name with a 403, even if it is listed in `allowed_actions`.
 
-`JobCancellationService` finds the processes of a run with `ps` by their exact
-command line (path of `sake`, job ID, run ID) and stops them with `kill`. This
+`JobCancellationService` finds the processes of a run in `/proc`, or with `ps`
+where that does not exist, by their exact command line (path of `sake`, job ID,
+run ID) and stops them with `kill`. This
 needs an absolute path to `sake`, and the web server has to see the processes:
 if the cron runs as another user or in another container, stopping fails with
 a message and the job keeps running. Processes the task itself has started
@@ -384,7 +388,7 @@ or a subclass.
 
 ### Detached subprocesses & operating system
 
-The `nohup … &` pattern only works on Unix (Linux, macOS, WSL, DDEV
+Starting jobs in the background only works on Unix (Linux, macOS, WSL, DDEV
 containers). On plain Windows without WSL the detached mode does **not**
 work; use the synchronous `runDueJobs()` via cron there.
 
