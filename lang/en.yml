@@ -111,6 +111,8 @@ en:
     FRI: 'Fri'
     SAT: 'Sat'
     SUN: 'Sun'
+  Clesson\Silverstripe\Scheduler\Services\DetachedRunMonitor:
+    CRASHED: 'The background process ended before the task was finished (exit code {code}).'
   Clesson\Silverstripe\Scheduler\Services\FailureNotificationService:
     FAILURE_SUBJECT: '[{site}] Scheduler: "{title}" failed'
     FAILURE_INTRO: 'The scheduled task failed. You will not be notified about further failures until it has succeeded again.'

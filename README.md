@@ -34,6 +34,8 @@ it.
   combines with the search to show successful or failed runs; "All statuses"
   removes this restriction and includes running, pending, skipped and
   timed-out runs.
+- **Lazy-loaded history**: the runs are fetched when the history tab is
+  opened, so the scheduler and job forms open quickly even with many runs.
 - **CMS administration** via `SingleRecordAdmin`, not `ModelAdmin`.
 - **User-friendly cron editor** (`CronScheduleField`) with presets (every X
   minutes / hourly / daily / weekly / monthly), weekday chips and a live
@@ -110,6 +112,7 @@ Clesson\Silverstripe\Scheduler\Tasks\ScheduledJobExecuteTask:
 Clesson\Silverstripe\Scheduler\Services\JobRunnerService:
   default_subprocess_timeout: 900
   sake_binary: ''            # empty = auto-detect $BASE_PATH/vendor/bin/sake
+  php_binary: ''             # empty = PHP command line binary of the website's version
 
 Clesson\Silverstripe\Scheduler\Services\SchedulerHealthCheck:
   runner_max_age_minutes: 7  # after this the server cron counts as failed
@@ -239,6 +242,7 @@ silverstripe-scheduler/
     ├── Services/
     │   ├── JobRunnerService.php
     │   ├── JobCancellationService.php    # stops running jobs
+    │   ├── DetachedRunMonitor.php        # notices crashed manual runs
     │   ├── CronDescriber.php             # cron expression → plain language
     │   ├── FailureNotificationService.php  # emails on failure / deactivation
     │   ├── JobOutcomeService.php         # failure counter + automatic disabling
@@ -290,10 +294,14 @@ sprintf('%s tasks:scheduled-job-execute --jobID=%d', $sake, $id);
 Detached calls run as:
 
 ```
-nohup <sake> tasks:scheduled-job-execute --jobID=X --runID=Y > /tmp/…log 2>&1 &
+(nohup <php> <sake> tasks:scheduled-job-execute --jobID=X --runID=Y; echo; echo "[scheduler-exit] $?") > /tmp/…log 2>&1 &
 ```
 
-`Process::run()` returns immediately because the shell forks and exits.
+`Process::run()` returns immediately because the shell forks and exits. The
+last line tells `DetachedRunMonitor` that the process has ended. If the run has
+no result by then, it is booked as failed with the output of the process, e.g.
+when the server started the wrong PHP version. In that case, set
+`JobRunnerService.php_binary` to the right one.
 
 ### Registering a new task
 

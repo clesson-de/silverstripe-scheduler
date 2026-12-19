@@ -111,6 +111,8 @@ fr:
     FRI: 'ven.'
     SAT: 'sam.'
     SUN: 'dim.'
+  Clesson\Silverstripe\Scheduler\Services\DetachedRunMonitor:
+    CRASHED: 'Le processus en arrière-plan s’est arrêté avant la fin de la tâche (code de sortie {code}).'
   Clesson\Silverstripe\Scheduler\Services\FailureNotificationService:
     FAILURE_SUBJECT: '[{site}] Scheduler : échec de « {title} »'
     FAILURE_INTRO: 'La tâche planifiée a échoué. Vous ne serez plus prévenu des échecs suivants tant qu’elle n’aura pas de nouveau réussi.'

@@ -13,6 +13,7 @@ use SilverStripe\Core\Config\Configurable;
 use SilverStripe\Core\Injector\Injectable;
 use SilverStripe\ORM\FieldType\DBDatetime;
 use Symfony\Component\Console\Output\OutputInterface;
+use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
 
 /**
@@ -38,6 +39,13 @@ class JobRunnerService
      * @config
      */
     private static string $sake_binary = '';
+
+    /**
+     * PHP command line binary for `sake`. Empty: the one that belongs to the running PHP version.
+     *
+     * @config
+     */
+    private static string $php_binary = '';
 
     /**
      * Executes all jobs that are due at the current moment.
@@ -86,6 +94,10 @@ class JobRunnerService
      */
     private function processJob(ScheduledJob $job, \DateTimeInterface $now, OutputInterface $output): void
     {
+        if ($job->RunningSince && DetachedRunMonitor::create()->finaliseCrashedRun($job)) {
+            return;
+        }
+
         // Release stuck locks whose runtime has exceeded the configured maximum.
         if ($job->RunningSince) {
             $runningSince = new \DateTimeImmutable((string) $job->RunningSince);
@@ -224,18 +236,18 @@ class JobRunnerService
         $job->RunningSince = DBDatetime::now()->getValue();
         $job->write();
 
-        $sake = $this->resolveSakeBinary();
-        $logFile = sys_get_temp_dir()
-            . '/silverstripe-scheduler-job-' . (int) $job->ID . '-' . (int) $run->ID . '.log';
+        $logFile = DetachedRunMonitor::create()->getLogFile((int) $job->ID, (int) $run->ID);
 
         // nohup + trailing "&" fully detaches the child so the PHP-FPM worker
         // can return immediately. Output is redirected to a log file to keep
-        // stdout/stderr from being tied to the parent process.
+        // stdout/stderr from being tied to the parent process. The exit code at
+        // its end tells DetachedRunMonitor that the process is gone.
         $command = sprintf(
-            'nohup %s tasks:scheduled-job-execute --jobID=%d --runID=%d > %s 2>&1 &',
-            escapeshellcmd($sake),
+            '(nohup %s tasks:scheduled-job-execute --jobID=%d --runID=%d; echo; echo "%s $?") > %s 2>&1 &',
+            $this->getSakeCommand(),
             (int) $job->ID,
             (int) $run->ID,
+            DetachedRunMonitor::EXIT_MARKER,
             escapeshellarg($logFile)
         );
 
@@ -297,14 +309,30 @@ class JobRunnerService
      */
     private function buildSubprocessCommand(ScheduledJob $job, int $runId = 0): string
     {
-        $sake = $this->resolveSakeBinary();
         $runOpt = $runId > 0 ? ' --runID=' . $runId : '';
         return sprintf(
             '%s tasks:scheduled-job-execute --jobID=%d%s 2>&1',
-            escapeshellcmd($sake),
+            $this->getSakeCommand(),
             (int) $job->ID,
             $runOpt
         );
+    }
+
+    /**
+     * Returns the escaped command that calls `sake`. Its first line asks for "php", which is another version or
+     * missing when the web server starts it. So PHP is named explicitly, except for a configured `sake_binary`,
+     * which may be any kind of script.
+     *
+     * @return string
+     */
+    private function getSakeCommand(): string
+    {
+        $sake = escapeshellcmd($this->resolveSakeBinary());
+        $php = (string) static::config()->get('php_binary');
+        if ($php === '' && (string) static::config()->get('sake_binary') === '' && str_starts_with($sake, '/')) {
+            $php = (string) (new PhpExecutableFinder())->find(false);
+        }
+        return $php === '' ? $sake : escapeshellarg($php) . ' ' . $sake;
     }
 
     /**

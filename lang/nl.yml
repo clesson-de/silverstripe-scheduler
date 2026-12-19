@@ -111,6 +111,8 @@ nl:
     FRI: 'vr'
     SAT: 'za'
     SUN: 'zo'
+  Clesson\Silverstripe\Scheduler\Services\DetachedRunMonitor:
+    CRASHED: 'Het achtergrondproces is gestopt voordat de taak klaar was (afsluitcode {code}).'
   Clesson\Silverstripe\Scheduler\Services\FailureNotificationService:
     FAILURE_SUBJECT: '[{site}] Scheduler: "{title}" mislukt'
     FAILURE_INTRO: 'De geplande taak is mislukt. Je krijgt geen melding van verdere fouten totdat de taak weer is geslaagd.'

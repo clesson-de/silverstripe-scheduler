@@ -111,6 +111,8 @@ it:
     FRI: 'ven'
     SAT: 'sab'
     SUN: 'dom'
+  Clesson\Silverstripe\Scheduler\Services\DetachedRunMonitor:
+    CRASHED: 'Il processo in background è terminato prima del completamento del task (codice di uscita {code}).'
   Clesson\Silverstripe\Scheduler\Services\FailureNotificationService:
     FAILURE_SUBJECT: '[{site}] Scheduler: «{title}» non riuscito'
     FAILURE_INTRO: 'L’attività pianificata non è riuscita. Non riceverai altre notifiche per gli errori successivi finché non sarà di nuovo riuscita.'

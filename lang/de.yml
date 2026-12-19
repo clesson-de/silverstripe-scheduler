@@ -111,6 +111,8 @@ de:
     FRI: 'Fr'
     SAT: 'Sa'
     SUN: 'So'
+  Clesson\Silverstripe\Scheduler\Services\DetachedRunMonitor:
+    CRASHED: 'Der Hintergrundprozess endete, bevor der Task fertig war (Exit-Code {code}).'
   Clesson\Silverstripe\Scheduler\Services\FailureNotificationService:
     FAILURE_SUBJECT: '[{site}] Scheduler: „{title}“ fehlgeschlagen'
     FAILURE_INTRO: 'Der geplante Task ist fehlgeschlagen. Über weitere Fehlschläge werden Sie erst wieder benachrichtigt, nachdem er einmal erfolgreich gelaufen ist.'

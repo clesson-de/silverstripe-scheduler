@@ -111,6 +111,8 @@ es:
     FRI: 'vie'
     SAT: 'sáb'
     SUN: 'dom'
+  Clesson\Silverstripe\Scheduler\Services\DetachedRunMonitor:
+    CRASHED: 'El proceso en segundo plano terminó antes de que finalizara la tarea (código de salida {code}).'
   Clesson\Silverstripe\Scheduler\Services\FailureNotificationService:
     FAILURE_SUBJECT: '[{site}] Scheduler: «{title}» ha fallado'
     FAILURE_INTRO: 'La tarea programada ha fallado. No recibirás avisos de los siguientes fallos hasta que vuelva a ejecutarse correctamente.'

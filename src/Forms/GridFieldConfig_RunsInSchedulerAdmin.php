@@ -14,6 +14,7 @@ use SilverStripe\Forms\GridField\GridFieldConfig;
 use SilverStripe\Forms\GridField\GridFieldDataColumns;
 use SilverStripe\Forms\GridField\GridFieldDeleteAction;
 use SilverStripe\Forms\GridField\GridFieldDetailForm;
+use SilverStripe\Forms\GridField\GridFieldLazyLoader;
 use SilverStripe\Forms\GridField\GridFieldSortableHeader;
 use SilverStripe\Forms\GridField\GridFieldViewButton;
 use SilverStripe\ORM\FieldType\DBField;
@@ -36,6 +37,8 @@ class GridFieldConfig_RunsInSchedulerAdmin extends GridFieldConfig
         parent::__construct();
 
         $this->addToolbar();
+        // Rows are fetched when the history tab is opened, not with the form.
+        $this->addComponent(GridFieldLazyLoader::create());
         $this->addComponent(GridFieldSortableHeader::create());
         $this->addComponent($dataColumns = GridFieldDataColumns::create());
         $this->addComponent(GridFieldViewButton::create());

@@ -10,6 +10,7 @@ use Clesson\Silverstripe\Scheduler\Constants\JobStatus;
 use Clesson\Silverstripe\Scheduler\Models\ScheduledJob;
 use Clesson\Silverstripe\Scheduler\Models\SchedulerConfig;
 use Clesson\Silverstripe\Scheduler\Services\CronDescriber;
+use Clesson\Silverstripe\Scheduler\Services\DetachedRunMonitor;
 use Clesson\Silverstripe\Scheduler\Services\JobCancellationService;
 use Clesson\Silverstripe\Scheduler\Services\JobRunnerService;
 use Clesson\Silverstripe\Scheduler\Services\SchedulerHealthCheck;
@@ -179,6 +180,9 @@ class SchedulerJobsField extends GridField
         if (!$job || !$job->canEdit()) {
             return $this->jsonResponse(['error' => 'not_found'], 404);
         }
+        if ($job->RunningSince && DetachedRunMonitor::create()->finaliseCrashedRun($job)) {
+            return $this->jsonResponse($this->buildState());
+        }
         if ($job->isRunning() && !JobCancellationService::create()->cancel($job)) {
             return $this->jsonResponse(['error' => 'not_stopped'], self::STATUS_LOCKED);
         }
@@ -306,6 +310,9 @@ class SchedulerJobsField extends GridField
         $index = 0;
         /** @var ScheduledJob $job */
         foreach ($this->getJobs() as $job) {
+            if ($job->RunningSince) {
+                DetachedRunMonitor::create()->finaliseCrashedRun($job);
+            }
             $running = $job->isRunning();
             $anyRunning = $anyRunning || $running;
             $status = (string) $job->LastStatus;

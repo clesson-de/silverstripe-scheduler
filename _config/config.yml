@@ -11,6 +11,10 @@ Clesson\Silverstripe\Scheduler\Services\JobRunnerService:
   # service tries to auto-detect $BASE_PATH/vendor/bin/sake.
   sake_binary: ''
 
+  # Absolute path to the PHP command line binary. If empty, the one that
+  # belongs to the PHP version of the website is used.
+  php_binary: ''
+
 SilverStripe\Admin\LeftAndMain:
   extra_requirements_javascript:
     - clesson-de/silverstripe-scheduler:client/dist/SchedulerJobsField.js

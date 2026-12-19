@@ -8,6 +8,7 @@ use Clesson\Silverstripe\Scheduler\Constants\JobStatus;
 use Clesson\Silverstripe\Scheduler\Models\ScheduledJob;
 use Clesson\Silverstripe\Scheduler\Models\ScheduledJobRun;
 use Clesson\Silverstripe\Scheduler\Models\SchedulerConfig;
+use Clesson\Silverstripe\Scheduler\Services\JobCancellationService;
 use Clesson\Silverstripe\Scheduler\Services\JobRunnerService;
 use Clesson\Silverstripe\Scheduler\Tasks\ScheduledJobExecuteTask;
 use SilverStripe\Dev\FunctionalTest;
@@ -122,12 +123,36 @@ class SchedulerJobsFieldTest extends FunctionalTest
     /** The button in the list starts the job. Silverstripe blocks some action names, so this goes through the URL. */
     public function testStartCreatesRun(): void
     {
-        JobRunnerService::config()->set('sake_binary', '/usr/bin/true');
+        JobRunnerService::config()->set('sake_binary', __DIR__ . '/stubs/sleeping-sake.php');
         $job = $this->jobs[0];
         $response = $this->post(self::FIELD_URL . 'start/' . $job->ID, $this->withToken([]));
         self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
         self::assertSame(1, ScheduledJobRun::get()->filter('JobID', $job->ID)->count());
         self::assertTrue($this->getJson(self::FIELD_URL . 'state')['jobs'][0]['running']);
+        self::assertTrue(JobCancellationService::create()->cancel(ScheduledJob::get()->byID($job->ID)));
+    }
+
+    /**
+     * A background process that dies before it reports a result becomes a failed run with its output. Uses the real
+     * `sake`, which does not find the job, because it exists in the test database only.
+     */
+    public function testCrashedStartIsReportedOnce(): void
+    {
+        $job = $this->jobs[0];
+        $this->post(self::FIELD_URL . 'start/' . $job->ID, $this->withToken([]));
+        $run = ScheduledJobRun::get()->filter('JobID', $job->ID)->first();
+        for ($i = 0; $i < 60 && ($state = $this->getJson(self::FIELD_URL . 'state'))['running']; $i++) {
+            usleep(500000);
+        }
+
+        self::assertFalse($state['running']);
+        self::assertSame(JobStatus::FAILURE, $state['jobs'][0]['lastStatus']);
+        self::assertStringContainsString('exit code', $state['jobs'][0]['lastMessage']);
+        self::assertGreaterThan(100, strlen((string) $state['jobs'][0]['lastMessage']));
+        self::assertNotNull($state['jobs'][0]['lastRunAt']);
+        $this->getJson(self::FIELD_URL . 'state');
+        self::assertSame(1, (int) ScheduledJob::get()->byID($job->ID)->ConsecutiveFailures);
+        self::assertSame(JobStatus::FAILURE, ScheduledJobRun::get()->byID($run->ID)->Status);
     }
 
     /** Stopping is refused when no process is found, and needs a security token. */
