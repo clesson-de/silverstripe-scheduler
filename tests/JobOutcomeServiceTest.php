@@ -10,6 +10,8 @@ use Clesson\Silverstripe\Scheduler\Models\ScheduledJobRun;
 use Clesson\Silverstripe\Scheduler\Models\SchedulerConfig;
 use Clesson\Silverstripe\Scheduler\Services\JobOutcomeService;
 use Clesson\Silverstripe\Scheduler\Services\SchedulerHealthCheck;
+use PHPUnit\Framework\Attributes\DataProvider;
+use SilverStripe\Control\Email\Email;
 use SilverStripe\Dev\SapphireTest;
 use SilverStripe\Dev\Tasks\CleanupTestDatabasesTask;
 use SilverStripe\Security\Member;
@@ -30,6 +32,9 @@ class JobOutcomeServiceTest extends SapphireTest
 
     /** Email of the member notified about failures. */
     private const string NOTIFY_EMAIL = 'ops@example.com';
+
+    /** Sender configured as admin_email. */
+    private const string ADMIN_EMAIL = 'admin@example.com';
 
     private ScheduledJob $job;
 
@@ -115,6 +120,31 @@ class JobOutcomeServiceTest extends SapphireTest
 
         $this->recordFailures(1);
         self::assertEmailSent(self::NOTIFY_EMAIL, null, '/disabled automatically/');
+    }
+
+    /**
+     * The mail is sent from admin_email, which may be an address or a map of address and name.
+     *
+     * @param string|array<string, string> $adminEmail
+     * @return void
+     */
+    #[DataProvider('provideAdminEmails')]
+    public function testSendsFromAdminEmail(string|array $adminEmail): void
+    {
+        Email::config()->set('admin_email', $adminEmail);
+        $this->recordFailures(1);
+        self::assertEmailSent(self::NOTIFY_EMAIL, self::ADMIN_EMAIL, '/failed/');
+    }
+
+    /**
+     * @return array<string, array{string|array<string, string>}>
+     */
+    public static function provideAdminEmails(): array
+    {
+        return [
+            'address' => [self::ADMIN_EMAIL],
+            'address with name' => [[self::ADMIN_EMAIL => 'Example']],
+        ];
     }
 
     /** Failing test runs of a disabled job send no mail. */

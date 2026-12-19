@@ -72,16 +72,13 @@ class FailureNotificationService
     private function send(string $subject, string $body): int
     {
         $recipients = SchedulerConfig::currentRecord()->NotifyMembers();
-        $from = (string) Email::config()->get('admin_email');
         $sent = 0;
         foreach ($recipients as $member) {
             if (!$member->Email) {
                 continue;
             }
+            // Email sets the sender from admin_email itself, which may be a string or an array.
             $email = Email::create();
-            if ($from !== '') {
-                $email->setFrom($from);
-            }
             $email->setTo((string) $member->Email);
             $email->setSubject($subject);
             $email->setBody($body);
