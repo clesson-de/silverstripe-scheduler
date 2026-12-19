@@ -247,6 +247,21 @@ class JobRunnerService
     }
 
     /**
+     * Returns the part of the command line that identifies the processes of one run.
+     *
+     * @param int $jobId
+     * @param int $runId
+     * @return string|null Null when `sake` is only known by name, because another website could use the same IDs.
+     */
+    public function getProcessSignature(int $jobId, int $runId): ?string
+    {
+        $sake = $this->resolveSakeBinary();
+        return str_starts_with($sake, '/')
+            ? sprintf('%s tasks:scheduled-job-execute --jobID=%d --runID=%d', $sake, $jobId, $runId)
+            : null;
+    }
+
+    /**
      * Marks a stuck job's last run as TIMEOUT and clears the RunningSince lock.
      *
      * @param ScheduledJob $job
@@ -264,6 +279,7 @@ class JobRunnerService
             $lastRun->FinishedAt = DBDatetime::now()->getValue();
             $lastRun->ErrorOutput = 'Runner detected stale RunningSince lock — job did not finish within its maximum runtime.';
             $lastRun->write();
+            $job->LastRunAt = $lastRun->StartedAt;
         }
 
         $job->LastStatus = JobStatus::TIMEOUT;

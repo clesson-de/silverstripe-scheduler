@@ -22,6 +22,9 @@ class FailureNotificationService
 {
     use Injectable;
 
+    /** Template of the email. Websites can replace it with a template of the same name. */
+    private const string TEMPLATE = 'Clesson\\Silverstripe\\Scheduler\\Email\\FailureNotification';
+
     /**
      * Reports the first failure of a series.
      *
@@ -39,7 +42,7 @@ class FailureNotificationService
             __CLASS__ . '.FAILURE_INTRO',
             'The scheduled task failed. You will not be notified about further failures until it has succeeded again.'
         );
-        return $this->send($subject, $this->buildBody($job, $intro));
+        return $this->send($subject, $this->getTemplateData($job, $intro));
     }
 
     /**
@@ -61,15 +64,15 @@ class FailureNotificationService
             'The scheduled task failed {count} times in a row and was disabled. It will not run again until it is re-enabled in the Scheduler admin.',
             ['count' => $failures]
         );
-        return $this->send($subject, $this->buildBody($job, $intro));
+        return $this->send($subject, $this->getTemplateData($job, $intro));
     }
 
     /**
      * @param string $subject
-     * @param string $body
+     * @param array<string, string> $data
      * @return int
      */
-    private function send(string $subject, string $body): int
+    private function send(string $subject, array $data): int
     {
         $recipients = SchedulerConfig::currentRecord()->NotifyMembers();
         $sent = 0;
@@ -81,7 +84,8 @@ class FailureNotificationService
             $email = Email::create();
             $email->setTo((string) $member->Email);
             $email->setSubject($subject);
-            $email->setBody($body);
+            $email->setHTMLTemplate(self::TEMPLATE);
+            $email->setData(['Subject' => $subject] + $data);
             $email->send();
             $sent++;
         }
@@ -89,17 +93,21 @@ class FailureNotificationService
     }
 
     /**
+     * Returns the values of the template, which escapes them itself.
+     *
      * @param ScheduledJob $job
      * @param string $intro
-     * @return string
+     * @return array<string, string>
      */
-    private function buildBody(ScheduledJob $job, string $intro): string
+    private function getTemplateData(ScheduledJob $job, string $intro): array
     {
-        return '<p>' . $this->escape($intro) . '</p>'
-            . '<p><strong>' . $this->escape($job->getTitle()) . '</strong>'
-            . ' — ' . $this->escape(JobStatus::label((string) $job->LastStatus)) . '</p>'
-            . ($job->LastMessage ? '<pre>' . $this->escape((string) $job->LastMessage) . '</pre>' : '')
-            . '<p>' . $this->escape(_t(__CLASS__ . '.OUTRO', 'See Scheduler → History for details.')) . '</p>';
+        return [
+            'JobTitle' => $job->getTitle(),
+            'StatusLabel' => JobStatus::label((string) $job->LastStatus),
+            'Intro' => $intro,
+            'Message' => (string) $job->LastMessage,
+            'Outro' => _t(__CLASS__ . '.OUTRO', 'See Scheduler → History for details.'),
+        ];
     }
 
     /**
@@ -108,14 +116,5 @@ class FailureNotificationService
     private function getSiteName(): string
     {
         return (string) SiteConfig::current_site_config()->Title ?: 'Scheduler';
-    }
-
-    /**
-     * @param string $value
-     * @return string
-     */
-    private function escape(string $value): string
-    {
-        return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
     }
 }

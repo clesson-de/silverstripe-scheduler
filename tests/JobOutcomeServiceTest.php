@@ -147,6 +147,18 @@ class JobOutcomeServiceTest extends SapphireTest
         ];
     }
 
+    /** The template shows the error output and escapes it. */
+    public function testMailShowsErrorOutput(): void
+    {
+        $this->job->LastStatus = JobStatus::FAILURE;
+        $this->job->LastMessage = 'Error in <module>';
+        $this->job->write();
+        $this->recordFailures(1);
+        $html = (string) $this->findEmail(self::NOTIFY_EMAIL)['HtmlContent'];
+        self::assertStringContainsString('<strong>' . $this->job->getTitle() . '</strong>', $html);
+        self::assertStringContainsString('Error in &lt;module&gt;', $html);
+    }
+
     /** Failing test runs of a disabled job send no mail. */
     public function testDisabledJobSendsNoMail(): void
     {

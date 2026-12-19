@@ -24,6 +24,8 @@ class JobStatus
     public const TIMEOUT = 'timeout';
     /** The run was left out although the job was due. */
     public const SKIPPED = 'skipped';
+    /** The run was stopped by a user. */
+    public const CANCELLED = 'cancelled';
 
     /**
      * Returns all statuses as an associative array of value => translated label.
@@ -39,6 +41,7 @@ class JobStatus
             self::FAILURE => _t(__CLASS__ . '.FAILURE', 'Failure'),
             self::TIMEOUT => _t(__CLASS__ . '.TIMEOUT', 'Timeout'),
             self::SKIPPED => _t(__CLASS__ . '.SKIPPED', 'Skipped'),
+            self::CANCELLED => _t(__CLASS__ . '.CANCELLED', 'Cancelled'),
         ];
     }
 

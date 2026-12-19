@@ -8,6 +8,7 @@ use Clesson\Silverstripe\Scheduler\Constants\JobStatus;
 use Clesson\Silverstripe\Scheduler\Models\ScheduledJob;
 use Clesson\Silverstripe\Scheduler\Models\ScheduledJobRun;
 use Clesson\Silverstripe\Scheduler\Models\SchedulerConfig;
+use Clesson\Silverstripe\Scheduler\Services\JobRunnerService;
 use Clesson\Silverstripe\Scheduler\Tasks\ScheduledJobExecuteTask;
 use SilverStripe\Dev\FunctionalTest;
 use SilverStripe\Dev\Tasks\CleanupTestDatabasesTask;
@@ -116,6 +117,46 @@ class SchedulerJobsFieldTest extends FunctionalTest
         $this->jobs[0]->RunningSince = date('Y-m-d H:i:s', time() - 3600);
         $this->jobs[0]->write();
         self::assertFalse($this->getJson(self::FIELD_URL . 'state')['running']);
+    }
+
+    /** The button in the list starts the job. Silverstripe blocks some action names, so this goes through the URL. */
+    public function testStartCreatesRun(): void
+    {
+        JobRunnerService::config()->set('sake_binary', '/usr/bin/true');
+        $job = $this->jobs[0];
+        $response = $this->post(self::FIELD_URL . 'start/' . $job->ID, $this->withToken([]));
+        self::assertSame(200, $response->getStatusCode(), (string) $response->getBody());
+        self::assertSame(1, ScheduledJobRun::get()->filter('JobID', $job->ID)->count());
+        self::assertTrue($this->getJson(self::FIELD_URL . 'state')['jobs'][0]['running']);
+    }
+
+    /** Stopping is refused when no process is found, and needs a security token. */
+    public function testCancelWithoutProcessIsRefused(): void
+    {
+        $job = $this->jobs[0];
+        $job->RunningSince = DBDatetime::now()->getValue();
+        $job->write();
+        self::assertSame(400, $this->post(self::FIELD_URL . 'cancel/' . $job->ID, [])->getStatusCode());
+        $response = $this->post(self::FIELD_URL . 'cancel/' . $job->ID, $this->withToken([]));
+        self::assertSame(409, $response->getStatusCode());
+        self::assertTrue($this->getJson(self::FIELD_URL . 'state')['running']);
+    }
+
+    /** A run that hung until the runner released it still counts as the last run. */
+    public function testStaleRunUpdatesLastRun(): void
+    {
+        $started = date('Y-m-d H:i:s', time() - 3600);
+        $job = $this->jobs[0];
+        $job->Enabled = false;
+        $job->RunningSince = $started;
+        $job->write();
+        ScheduledJobRun::create(['JobID' => $job->ID, 'Status' => JobStatus::RUNNING, 'StartedAt' => $started])->write();
+
+        JobRunnerService::create()->runDueJobs(new BufferedOutput());
+
+        $job = ScheduledJob::get()->byID($job->ID);
+        self::assertSame(JobStatus::TIMEOUT, $job->LastStatus);
+        self::assertSame($started, (string) $job->LastRunAt);
     }
 
     /** Deleting removes the job when nothing runs. */

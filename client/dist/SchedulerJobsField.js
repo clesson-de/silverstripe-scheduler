@@ -14,11 +14,33 @@
     const FLASH_MS = 2000;
     const PROGRESS_TICK_MS = 200;
     const PROGRESS_CAP_PERCENT = 95;
-    const SPINNER_CHAR = '⏳';
-    const RUN_CHAR = '▶';
-    const SUCCESS_CHAR = '✓';
-    const ERROR_CHAR = '✗';
+    const MESSAGE_MS = 15000;
     const SVG_NS = 'http://www.w3.org/2000/svg';
+
+    /** Paths of the icons in the action column, drawn on a 24 x 24 grid. */
+    const ACTION_ICONS = {
+        run: { d: 'M8 5.5v13l10.5-6.5z', fill: true },
+        cancel: { d: 'M7 7l10 10M17 7L7 17' },
+        success: { d: 'M5.5 12.5l4.5 4.5 8.5-9.5' },
+        error: { d: 'M12 5.5v8.5M12 18.4v.1' },
+    };
+
+    function actionIcon(name) {
+        const icon = ACTION_ICONS[name];
+        const svg = document.createElementNS(SVG_NS, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('class', 'scheduler-jobs__action-svg');
+        const path = document.createElementNS(SVG_NS, 'path');
+        path.setAttribute('d', icon.d);
+        path.setAttribute('fill', icon.fill ? 'currentColor' : 'none');
+        path.setAttribute('stroke', 'currentColor');
+        path.setAttribute('stroke-width', icon.fill ? '1.5' : '2.2');
+        path.setAttribute('stroke-linecap', 'round');
+        path.setAttribute('stroke-linejoin', 'round');
+        svg.appendChild(path);
+        return svg;
+    }
 
     /** Default task icon: a terminal window with a ">_" prompt. */
     function defaultIcon() {
@@ -74,6 +96,8 @@
             this.waiters = [];            // run-all promises waiting for a job to finish
             this.runAll = null;           // {index, total, jobId} while "Run all" is active
             this.message = '';
+            this.error = null;            // {text, until} of the last failed start or stop
+            this.cancelling = new Set();  // job IDs the user is stopping
             this.dateFormat = new Intl.DateTimeFormat(config.locale || undefined, {
                 weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit',
             });
@@ -131,8 +155,11 @@
 
         onJobFinished(job) {
             this.busy.delete(job.id);
-            const success = job.lastStatus === this.config.successStatus;
-            this.flashes.set(job.id, { success: success, until: Date.now() + FLASH_MS });
+            this.cancelling.delete(job.id);
+            if (job.lastStatus !== this.config.cancelledStatus) {
+                const success = job.lastStatus === this.config.successStatus;
+                this.flashes.set(job.id, { success: success, until: Date.now() + FLASH_MS });
+            }
             window.setTimeout(() => this.render(), FLASH_MS + 50);
             this.waiters = this.waiters.filter(waiter => {
                 if (waiter.jobId !== job.id) return true;
@@ -183,15 +210,40 @@
             if (this.busy.has(job.id) || job.running) return Promise.resolve();
             this.busy.add(job.id);
             this.flashes.delete(job.id);
+            this.error = null;
             this.render();
             this.schedule();
-            return this.request(this.config.urls.run + '/' + job.id, {})
+            return this.request(this.config.urls.start + '/' + job.id, {})
                 .catch(error => {
                     this.busy.delete(job.id);
                     this.flashes.set(job.id, { success: false, until: Date.now() + FLASH_MS });
-                    this.render();
+                    this.showError(format(this.t.startFailed, { title: job.title, status: error.status || '–' }));
                     throw error;
                 });
+        }
+
+        /** Stops a running job after confirmation; the next state shows the result. */
+        cancelJob(job) {
+            if (this.cancelling.has(job.id) || !window.confirm(format(this.t.confirmCancel, { title: job.title }))) return;
+            this.cancelling.add(job.id);
+            this.error = null;
+            this.render();
+            this.request(this.config.urls.cancel + '/' + job.id, {})
+                .then(state => {
+                    this.cancelling.delete(job.id);
+                    this.applyState(state);
+                })
+                .catch(() => {
+                    this.cancelling.delete(job.id);
+                    this.showError(format(this.t.cancelFailed, { title: job.title }));
+                });
+        }
+
+        /** Shows an error above the table long enough to read it. */
+        showError(text) {
+            this.error = { text: text, until: Date.now() + MESSAGE_MS };
+            window.setTimeout(() => this.render(), MESSAGE_MS + 50);
+            this.render();
         }
 
         async startRunAll() {
@@ -317,7 +369,9 @@
                 this.newButton.classList.toggle('disabled', locked);
                 this.newButton.setAttribute('aria-disabled', locked ? 'true' : 'false');
             }
-            this.statusLine.textContent = this.message || (locked ? this.t.locked : (jobs.length && !jobs.some(job => job.enabled) ? this.t.noEnabled : ''));
+            const error = this.error && this.error.until > Date.now() ? this.error.text : '';
+            this.statusLine.classList.toggle('is-error', Boolean(error));
+            this.statusLine.textContent = error || this.message || (locked ? this.t.locked : (jobs.length && !jobs.some(job => job.enabled) ? this.t.noEnabled : ''));
 
             // Server-rendered HintFields; only replaced on change so a collapsed hint stays collapsed.
             const healthHtml = this.state.healthHtml || '';
@@ -425,10 +479,11 @@
 
         renderStatus(job) {
             if (job.running || this.busy.has(job.id)) {
+                // Short text, so that the columns and the stop button stay where they are.
                 return el('span', {
                     class: 'scheduler-jobs__status is-running',
-                    text: job.runningSince ? format(this.t.runningSince, { date: this.formatDate(job.runningSince) }) : this.t.running,
-                });
+                    title: job.runningSince ? format(this.t.runningSince, { date: this.formatDate(job.runningSince) }) : null,
+                }, [el('span', { class: 'scheduler-jobs__spinner', 'aria-hidden': 'true' }), this.t.running]);
             }
             if (!job.lastStatus) return el('span', { class: 'scheduler-jobs__status', text: '—' });
             const ok = job.lastStatus === this.config.successStatus;
@@ -443,17 +498,15 @@
             const flash = this.flashes.get(job.id);
             const flashing = flash && flash.until > Date.now();
             const busy = job.running || this.busy.has(job.id);
-            const runButton = el('button', {
+            const runButton = busy ? this.renderCancelButton(job) : el('button', {
                 type: 'button',
                 class: 'scheduler-jobs__action scheduler-jobs__run'
-                    + (busy ? ' is-busy' : '')
                     + (flashing ? (flash.success ? ' is-success' : ' is-error') : ''),
                 title: this.t.runNow,
                 'aria-label': this.t.runNow,
-                disabled: busy || Boolean(this.runAll) || !job.canEdit,
-                text: busy ? SPINNER_CHAR : (flashing ? (flash.success ? SUCCESS_CHAR : ERROR_CHAR) : RUN_CHAR),
+                disabled: Boolean(this.runAll) || !job.canEdit,
                 onclick: () => this.runJob(job).catch(() => {}),
-            });
+            }, [actionIcon(flashing ? (flash.success ? 'success' : 'error') : 'run')]);
             const editLink = job.canEdit ? el('a', {
                 class: 'scheduler-jobs__action font-icon-edit cms-panel-link',
                 href: job.editUrl,
@@ -469,6 +522,18 @@
                 onclick: () => this.deleteJob(job),
             }) : null;
             return [runButton, editLink, deleteButton];
+        }
+
+        /** Takes the place of the run button while the job runs. Disabled until the server has confirmed the start. */
+        renderCancelButton(job) {
+            return el('button', {
+                type: 'button',
+                class: 'scheduler-jobs__action scheduler-jobs__cancel',
+                title: this.t.cancel,
+                'aria-label': this.t.cancel,
+                disabled: !job.running || !job.canEdit || this.cancelling.has(job.id),
+                onclick: () => this.cancelJob(job),
+            }, [actionIcon('cancel')]);
         }
 
         buildSegments(jobs) {

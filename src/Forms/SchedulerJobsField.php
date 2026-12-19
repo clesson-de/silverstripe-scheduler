@@ -10,6 +10,7 @@ use Clesson\Silverstripe\Scheduler\Constants\JobStatus;
 use Clesson\Silverstripe\Scheduler\Models\ScheduledJob;
 use Clesson\Silverstripe\Scheduler\Models\SchedulerConfig;
 use Clesson\Silverstripe\Scheduler\Services\CronDescriber;
+use Clesson\Silverstripe\Scheduler\Services\JobCancellationService;
 use Clesson\Silverstripe\Scheduler\Services\JobRunnerService;
 use Clesson\Silverstripe\Scheduler\Services\SchedulerHealthCheck;
 use SilverStripe\Control\HTTPRequest;
@@ -48,7 +49,8 @@ class SchedulerJobsField extends GridField
      */
     private static array $allowed_actions = [
         'state',
-        'run',
+        'start',
+        'cancel',
         'sort',
         'delete',
         'enable',
@@ -59,7 +61,8 @@ class SchedulerJobsField extends GridField
      */
     private static array $url_handlers = [
         'state' => 'state',
-        'run/$ID' => 'run',
+        'start/$ID' => 'start',
+        'cancel/$ID' => 'cancel',
         'sort' => 'sort',
         'delete/$ID' => 'delete',
         'enable/$ID' => 'enable',
@@ -139,12 +142,13 @@ class SchedulerJobsField extends GridField
     }
 
     /**
-     * Dispatches one job in a detached subprocess.
+     * Dispatches one job in a detached subprocess. Must not be called "run":
+     * RequestHandler refuses that action name with a 403.
      *
      * @param HTTPRequest $request
      * @return HTTPResponse
      */
-    public function run(HTTPRequest $request): HTTPResponse
+    public function start(HTTPRequest $request): HTTPResponse
     {
         if ($refusal = $this->refuseInvalidPost($request)) {
             return $refusal;
@@ -158,6 +162,27 @@ class SchedulerJobsField extends GridField
         }
         $run = JobRunnerService::create()->dispatchJobDetached($job);
         return $this->jsonResponse(['id' => (int) $job->ID, 'running' => true, 'runID' => (int) $run->ID]);
+    }
+
+    /**
+     * Stops the current run of a job.
+     *
+     * @param HTTPRequest $request
+     * @return HTTPResponse
+     */
+    public function cancel(HTTPRequest $request): HTTPResponse
+    {
+        if ($refusal = $this->refuseInvalidPost($request)) {
+            return $refusal;
+        }
+        $job = $this->findJob((int) $request->param('ID'));
+        if (!$job || !$job->canEdit()) {
+            return $this->jsonResponse(['error' => 'not_found'], 404);
+        }
+        if ($job->isRunning() && !JobCancellationService::create()->cancel($job)) {
+            return $this->jsonResponse(['error' => 'not_stopped'], self::STATUS_LOCKED);
+        }
+        return $this->jsonResponse($this->buildState());
     }
 
     /**
@@ -353,7 +378,8 @@ class SchedulerJobsField extends GridField
         return [
             'urls' => [
                 'state' => $this->Link('state'),
-                'run' => $this->Link('run'),
+                'start' => $this->Link('start'),
+                'cancel' => $this->Link('cancel'),
                 'sort' => $this->Link('sort'),
                 'delete' => $this->Link('delete'),
                 'enable' => $this->Link('enable'),
@@ -364,6 +390,7 @@ class SchedulerJobsField extends GridField
             'runningPollMs' => max(250, (int) static::config()->get('running_poll_ms')),
             'locale' => str_replace('_', '-', i18n::get_locale()),
             'successStatus' => JobStatus::SUCCESS,
+            'cancelledStatus' => JobStatus::CANCELLED,
             'state' => $this->buildState(),
             'i18n' => $this->getClientTranslations(),
         ];
@@ -379,6 +406,10 @@ class SchedulerJobsField extends GridField
         return [
             'runAll' => _t(__CLASS__ . '.RUN_ALL', 'Run all tasks in sequence'),
             'runNow' => _t(__CLASS__ . '.RUN_NOW', 'Run job now'),
+            'cancel' => _t(__CLASS__ . '.CANCEL', 'Stop job'),
+            'confirmCancel' => _t(__CLASS__ . '.CONFIRM_CANCEL', 'Stop job "{title}"? Steps already completed are not undone.'),
+            'cancelFailed' => _t(__CLASS__ . '.CANCEL_FAILED', '"{title}" could not be stopped: no process was found on the server, or it did not respond.'),
+            'startFailed' => _t(__CLASS__ . '.START_FAILED', '"{title}" could not be started (error {status}).'),
             'edit' => _t(__CLASS__ . '.EDIT', 'Edit'),
             'delete' => _t(__CLASS__ . '.DELETE', 'Delete'),
             'confirmDelete' => _t(__CLASS__ . '.CONFIRM_DELETE', 'Delete job "{title}"?'),

@@ -46,7 +46,10 @@ it.
   in the browser and on the server (HTTP 409).
 - **"Run job now" (▶) per row** and **"Run all tasks in sequence"** with a
   segmented progress bar (one colour per task, width proportional to the last
-  runtime). The running row is highlighted; its icon shows ⏳ and then ✓ or ✗.
+  runtime). The running row is highlighted.
+- **Stop a running job**: while a job runs, its status shows a spinner and the
+  ▶ button turns into an X that stops the job after a confirmation. The run is
+  stored as "Cancelled", which is no failure: no email, no automatic disabling.
 - **Automatic disabling**: after `max_consecutive_failures` failures in a
   row (default 5, `0` = no limit, not recommended) a job is disabled. A
   successful run resets the counter; timeouts count as failures. The list
@@ -140,6 +143,15 @@ SilverStripe\Dev\Tasks\CleanupTestDatabasesTask:
 Without `scheduler_icon` a default icon (a terminal with `>_`) is shown;
 without `scheduler_color` a colour from `SchedulerJobsField.palette` is used.
 
+### Email design
+
+The failure email uses the template
+`Clesson/Silverstripe/Scheduler/Email/FailureNotification.ss`. To give it your
+own design, create a template with the same path in `app/templates/` (not in a
+theme: emails are also sent while the CMS themes are active). Available
+values: `$Subject`, `$JobTitle`, `$StatusLabel`, `$Intro`, `$Message` (error
+output, may be empty) and `$Outro`.
+
 ---
 
 ## Usage
@@ -210,7 +222,7 @@ silverstripe-scheduler/
 │   ├── CronScheduleField.js/.css
 │   └── SchedulerJobsField.js/.css  # live job list
 ├── lang/                        # en, de, fr, it, nl, es
-├── templates/                   # SchedulerJobsField.ss (mount point)
+├── templates/                   # SchedulerJobsField.ss (mount point), FailureNotification.ss (email)
 └── src/
     ├── Admins/SchedulerAdmin.php
     ├── Constants/JobStatus.php
@@ -226,6 +238,7 @@ silverstripe-scheduler/
     │   └── ScheduledJobRun.php
     ├── Services/
     │   ├── JobRunnerService.php
+    │   ├── JobCancellationService.php    # stops running jobs
     │   ├── CronDescriber.php             # cron expression → plain language
     │   ├── FailureNotificationService.php  # emails on failure / deactivation
     │   ├── JobOutcomeService.php         # failure counter + automatic disabling
@@ -317,10 +330,21 @@ Endpoints relative to the field URL (`admin/scheduler/EditForm/field/Jobs/…`):
 | Route        | Method | Purpose                                                |
 | ------------ | ------ | ------------------------------------------------------ |
 | `state`      | GET    | State of all jobs (polling).                           |
-| `run/$ID`    | POST   | Start the job in a detached subprocess.                |
+| `start/$ID`  | POST   | Start the job in a detached subprocess.                |
+| `cancel/$ID` | POST   | Stop the running job; 409 if that was not possible.    |
 | `sort`       | POST   | New order (`ids[]`); 409 while a job is running.       |
 | `delete/$ID` | POST   | Delete the job; 409 while a job is running.            |
 | `enable/$ID` | POST   | Re-enable the job and reset its failure counter.       |
+
+The action must not be called `run`: Silverstripe's `RequestHandler` refuses
+that name with a 403, even if it is listed in `allowed_actions`.
+
+`JobCancellationService` finds the processes of a run with `ps` by their exact
+command line (path of `sake`, job ID, run ID) and stops them with `kill`. This
+needs an absolute path to `sake`, and the web server has to see the processes:
+if the cron runs as another user or in another container, stopping fails with
+a message and the job keeps running. Processes the task itself has started
+are not stopped.
 
 `JobOutcomeService` records the outcome of every run exactly once: the
 executor after the run, the runner only if the executor crashed or timed
