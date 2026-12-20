@@ -53,13 +53,13 @@ class RunsLazyLoadingTest extends SapphireTest
         $form->setFormAction('/test');
         /** @var GridField $grid */
         $grid = $fields->dataFieldByName('Runs');
-        $request = new HTTPRequest('POST', '/');
-        $request->setSession(new Session([]));
         if ($tabOpened) {
             // Sent by the CMS when it reloads a single GridField.
+            $request = new HTTPRequest('POST', '/');
+            $request->setSession(new Session([]));
             $request->addHeader('X-Pjax', 'CurrentField');
+            $grid->setRequest($request);
         }
-        $grid->setRequest($request);
         return $grid;
     }
 
